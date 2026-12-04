@@ -1,14 +1,15 @@
 ## Where we are
 - Now: none (0.1.0 released 2026-11-23; no to-dos open)
-- Next: none
-- Updated: 2026-11-23
+- Next: To do 23 (tray menus open at the grid, not on the main screen)
+- Updated: 2026-12-03
 
 ## To do
-Next number: 23. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
+Next number: 24. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
 
 ### Bugs me
+- To do 23: Open tray menus at the grid, not on the main screen (medium; user 2026-12-03): docs/todo/23-menus-on-main-monitor.md
 
 ### Someday
 

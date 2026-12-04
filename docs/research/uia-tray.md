@@ -176,6 +176,7 @@ Method: a probe (C# console on .NET 10, per-monitor DPI aware, in a temp folder)
 
 ### Where the menu or window appears (measured, 3 apps)
 - Up to the app: Steam and Discord put their menus at the mouse, on the external monitor; OneDrive puts its Activity Center above its icon on the primary taskbar. So in the grid most menus should open next to the mouse (inferred from 2 of 3 apps).
+- Wrong (2026-12-03): many apps (Qt programs such as OBS, Windows' own such as Windows Security) open their menu at the point Explorer sends with the click, which is on the main monitor. See "2026-12-03: right-click menus on the main monitor".
 
 ### Calling ShowContextMenu from .NET (measured)
 - .NET's System.Windows.Automation has no right click, and UIAutomationCore.dll exports no plain function for it (its name appears only in the DLL's type information). So it takes COM UI Automation: create `CUIAutomation` (CLSID `{FF48DBA4-60EF-4201-AA87-54103EEF594E}`), get the pane with `IUIAutomation::ElementFromHandle(pane window)`, find the button among its children, ask it for `IUIAutomationElement3` (`{8471DF34-AEE0-4A01-A7DE-7DB9AF12C296}`) and call `ShowContextMenu`.
@@ -355,6 +356,38 @@ Method: throwaway probes (a .NET 10 console program in a temp folder, not in the
 
 ## 2026-11-19: To do 14: where a new icon goes (build 26300)
 - A new program's icon (the GUI test's) showed first in the overflow's UI Automation order, before the owner's 13 icons, in 4 GUI test runs (measured). The grid keeps a dragged order and puts icons it doesn't know at the end of their section instead (docs/decisions.md, 2026-11-19).
+
+## 2026-12-03: right-click menus on the main monitor (build 26300)
+Owner's report: OBS, Battle.net, Windows Security, Safely Remove Hardware and Malwarebytes open their right-click menu on the main monitor, not at the grid. Monitors that day: DISPLAY2 the laptop screen (primary, 0,0 to 2560,1600), DISPLAY1 on the left (-3840,-559), DISPLAY3 on the right (2560,0), all three at 150 %.
+
+Possible causes, each with its test:
+1. The app opens its menu at the point Explorer sends with the click (with NOTIFYICON_VERSION_4 the callback's wParam holds a point), not at the mouse. Test: a tray icon of our own with version 4, clicked through TrayClicks, prints what it gets.
+2. The app reads the mouse, but Windows' scaling for apps that aren't per-monitor aware shifts it, as Steam's own bug does. Test: the menu window's DPI awareness, and whether the menu follows the mouse.
+3. The app asks Windows where its icon is and puts a window there. Test: where the window lands against the main monitor's work area.
+
+### Where each menu opened (measured)
+Method: a probe (C# console, .NET 10, per-monitor aware, physical pixels, in a temp folder, not committed) right-clicked each icon through `TrayClicks.RightClick`, logged every top-level window shown in the next 1.5 s with out-of-context WinEvent hooks, then posted Escape to it. The mouse was on DISPLAY1 every time (at four different places); the flyout was closed; all five icons are in the overflow. The probe wasn't the program in front, so the apps couldn't take the foreground.
+- Windows Security (SecurityHealthSystray): class `#32768` (Windows' own popup menu), per-monitor aware, (176,1384)-(573,1600) on the main monitor, 44 ms after the click. Escape closed it.
+- Safely Remove Hardware (explorer.exe): `#32768`, per-monitor aware, (236,1470)-(585,1600). Escape closed it.
+- OBS (obs64, Qt 6.11): `Qt6111QWindowPopupDropShadowSaveBits`, title "obs64", per-monitor aware, (116,1233)-(398,1601). Neither Escape nor WM_CLOSE posted to it closed it; it was gone some minutes later (closed by the owner, probably).
+- Battle.net (Qt 5.15): `Qt5151QWindowPopupSaveBits`, title "Battle.net", per-monitor aware, (116,909)-(478,1601); hidden again 1.4 s after the click (cause not known).
+- Malwarebytes: not a menu but a WPF window, class `HwndWrapper[Malwarebytes;;<GUID>]`, title "ModernTrayView", 606x885, owned by another Malwarebytes window, per-monitor aware. Shown at (152,152), moved 13 ms later to (1954,643)-(2560,1528): the bottom-right corner of the main monitor's work area, above the tray. Both times it was gone again within 1.5 s (it probably closes when it doesn't get the focus; inferred).
+- The four menus touch the main monitor's bottom edge, at x 116 (OBS and Battle.net), 176 and 236: 60 px apart, the size of an overflow button ("To do 12").
+
+### The point Explorer sends (measured)
+- A second probe added a tray icon of its own (`Shell_NotifyIcon`, then `NIM_SETVERSION` 4), which went to the overflow, and clicked it through TrayClicks with the flyout closed and the mouse on DISPLAY1 at -1821,1067:
+  - ShowContextMenu: WM_RBUTTONDOWN, WM_RBUTTONUP, WM_CONTEXTMENU, each with the point 56,1857 in wParam (twice).
+  - Invoke: WM_LBUTTONDOWN, WM_LBUTTONUP, NIN_SELECT, each with 56,1857.
+  - `GetCursorPos` and `GetMessagePos` in the handler: the real mouse, -1821,1067.
+- So cause 1. Explorer sends the icon's place, as Microsoft documents for version 4. For an overflow icon with the flyout closed, that point is below the main monitor (y 1857; the screen ends at 1600), and its x follows the icon's column in the closed flyout (56 for this icon, the menus above at 116, 176, 236; inferred from the 60 px steps). Apps that open their menu at that point (the Qt programs and Windows' own here) get it on the main monitor, pushed up onto the screen by Windows or Qt. Apps that read the mouse (Steam, Discord) get it at the mouse.
+- Cause 2 ruled out: every window was per-monitor aware, and no menu followed the mouse.
+- Cause 3 fits Malwarebytes only: its window goes to the corner of the work area, not to the point.
+- For a pinned icon the point is the icon on the main taskbar (Microsoft's documentation; not measured here), so the menu opens there too.
+
+### What could fix it (not built yet)
+- Sending the click with the mouse's point instead: needs the program's callback message number, which only Explorer holds (no API reads it; ITrayNotify sends nothing on this build, "To do 12"). Not possible.
+- Moving the window after it shows, as SteamMenu does for Steam's menu, by window class: `#32768` (Windows' menu class, used only by menus), Qt's popup class (`Qt…QWindowPopup…`), and Malwarebytes' "ModernTrayView". The owner's Session Inbox popups, the reason a mover for any menu was rejected on 2026-11-16, are WinForms windows with neither class. Not tested yet: whether a moved `#32768` or Qt menu still takes hover and clicks, and how a menu moved to a monitor with other scaling looks (all three monitors are at 150 % now).
+- Sources: NOTIFYICONDATA, `uVersion` (with version 4, wParam holds the X and Y of the mouse event, or the icon's upper-left corner when the keyboard caused it): https://learn.microsoft.com/en-us/windows/win32/api/shellapi/ns-shellapi-notifyicondataw
 
 ## Open questions for the spike (To do 2)
 - Overflow, step B: answered in "Spike step B". The hidden list is live; it doesn't exist after an Explorer start until the flyout opens once; its order matched the open flyout (owner, 2026-11-14).
