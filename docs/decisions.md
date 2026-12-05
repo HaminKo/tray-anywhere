@@ -2,6 +2,17 @@
 
 Each entry: `## YYYY-MM-DD: decision`, then the reason, who decided, and what was rejected and why. Newest first.
 
+## 2026-12-04: Tray menus that open on the main monitor are moved to the click: Windows' menus, Qt menus and Malwarebytes' panel, besides Steam's
+- What: the Steam mover (2026-11-16) also moves, within 1 s of a grid click, the first window of these kinds: Windows' menus (class `#32768`) and Qt menus (class starting "Qt" and containing "QWindowPopup") of any program, and Malwarebytes' tray panel (title "ModernTrayView", program Malwarebytes). Only the first such window after a click is moved, so a submenu stays next to its item. The placement, the 50 px rule, the 1 s watch and the correction of later moves stay as for Steam. Built in To do 23 step B.
+- Reason: these programs open their menu at the point Explorer sends with the click, which for an overflow icon is below the main monitor (measured); no other point can be sent. The spike moved Battle.net's, Windows Security's, Safely Remove Hardware's and Malwarebytes' to the click, and they work there (owner). The kinds are exact enough: the owner's Session Inbox popups, the reason a mover for any program's menu was rejected on 2026-11-16, have none of these classes. Measurements: docs/research/uia-tray.md "2026-12-03: right-click menus on the main monitor" and "To do 23 step A".
+- Decided by: the owner (Claude's suggestions, 2026-12-03 and 2026-12-04), To do 23.
+- Open: a program that runs as administrator can't be moved, as Windows refuses (OBS here, which has Windows' "Run this program as an administrator" flag); the owner leaves OBS as it is, and the README's known limitations name such programs. A move to a monitor with other scaling is untested (all three monitors at 150 %).
+- Rejected:
+  - Sending the click with the mouse's point: only Explorer knows the program's callback message.
+  - tray-anywhere running as administrator, or with `uiAccess`, to move elevated programs' menus: autostart would need a scheduled task, `uiAccess` needs a signed exe under Program Files (against the 2026-11-18 release decision), and an always-running program would hold admin rights for one menu.
+  - OneDrive's Activity Center: owner, only if it bothers them later.
+  - A mover for any program's menu: 2026-11-16's reason stands.
+
 ## 2026-11-23: The README's How to use becomes a short list; its paragraphs move to docs/guide.md
 - What: How to use's six paragraphs moved word for word (checked with a word diff) into docs/guide.md, each under its own heading (The popup, The floating buttons, The settings window, The hotkey, Where your settings are kept, Notifications), the longest split at sentence ends. The README keeps four bullets (the popup, the floating button, Settings and Exit, notifications), each a bold link to its guide section, and a line linking the guide. Known limitations' "settings.json" links to the guide's section on it. The rest of the README is unchanged.
 - Reason: the owner found How to use "way too long and hard to read" on GitHub: 36 lines wrapped at 100 characters, in six paragraphs of up to about 600 characters (measured). The 2026-11-22 check looked only at section length, which it passed. After: How to use 15 lines wrapped, the README 140 (from 160), the guide 42 lines (from 12); measured.
