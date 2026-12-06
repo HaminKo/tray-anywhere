@@ -2,6 +2,15 @@
 
 Each entry: `## YYYY-MM-DD: decision`, then the reason, who decided, and what was rejected and why. Newest first.
 
+## 2026-12-06: An icon whose name points back to an earlier entry takes it by name, without ending the gap
+- What: in `IconOwners.MatchInOrder`, an icon whose name points to no entry after the last match looks back at every entry before it, taken or skipped, nearest first, and takes the first one its name points to (`(name)`). It doesn't move the search on and doesn't end the gap of waiting icons: the icons around it pair in order as one gap. Built in To do 24.
+- Reason: two copies of a program (two VLC windows, two Borderless Gaming) share one entry in Windows' list, which the first copy's icon takes. The second copy's icon then waited for the order pairing and, with a program without an icon in its gap, took the wrong program's picture and pushed the next icon onto another (measured: docs/research/uia-tray.md "2026-12-05"). It has no entry of its own, so it says nothing about Windows' order. Every earlier entry, not only the one just before: a new icon goes first in the overflow (To do 14), so two copies' icons needn't sit side by side.
+- Decided by: the owner (Claude's suggestions), To do 24.
+- Rejected:
+  - Ending the gap at such an icon (the to-do's first Approach): its entry lies behind the search, so the waiting icons before it would have no entries left to pair with.
+  - Only entries already taken by an icon: no simpler, and a name match already wins over order everywhere else in the matching.
+  - A stricter name test for looking back (the stored first tooltip only): the code review's case of an icon whose name mentions another running program ("syncing to OneDrive") can also hit the forward search today, and no such case has been seen; a second test would make the rule harder to read.
+
 ## 2026-12-06: No code for an app that moves its menu away again itself; the guide names Windows' DPI setting
 - What: MenuMover stays as built. X-Rite Color Assistant ran in Windows' older (system) DPI mode and moved its menu somewhere else after each move by the app, on every monitor but the laptop. The owner ticked "Override high DPI scaling behavior: Application" on its exe and also updated it (2.31 to 2.70); its windows now run per-monitor aware (measured) and its menu opens at the click on every monitor (owner: "the windows setting fixed it"). Which of the two fixed it is not known (not tested apart). docs/guide.md "The popup" says how.
 - Reason: Windows places a system-DPI-aware window where the app sends it; X-Rite then moved its menu to a place given by its own math, which can't reach the right half of the left monitor, where the owner's grid is (measured: docs/research/uia-tray.md "X-Rite's menu, measured").

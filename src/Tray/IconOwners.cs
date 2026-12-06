@@ -14,7 +14,9 @@ namespace Tray;
 // 1. Candidates: entries whose program runs now and that sit where the icon is (on the
 //    taskbar or in the overflow), in Windows' order, which is the tray's order.
 // 2. An icon whose name points to a candidate takes the first such candidate after the
-//    previous match.
+//    previous match. Else, if its name points to one before that, it takes the nearest
+//    such one: two copies of a program (two VLC windows) share one entry, which the
+//    first copy's icon took already (measured, docs/research/uia-tray.md "2026-12-05").
 // 3. Icons without such a name, between two matches, take the candidates between those
 //    two in order; extra icons stay without a program. Extra candidates there are programs
 //    that run without an icon (VLC, measured), and one before an icon would push it onto
@@ -61,7 +63,18 @@ public static class IconOwners
             var named = candidates.FindIndex(next, c => NamePointsTo(items[i].Name, c));
             if (named < 0)
             {
-                waiting.Add(i);
+                // A second copy's icon: it takes the entry by name, and doesn't wait, where it
+                // would push the icons after it onto the wrong programs. It has no entry of its
+                // own, so it says nothing about Windows' order: next and waiting stay as they are.
+                var earlier = candidates.GetRange(0, next).FindLastIndex(c => NamePointsTo(items[i].Name, c));
+                if (earlier >= 0)
+                {
+                    items[i] = WithOwner(items[i], candidates[earlier], OwnerFoundBy.Name);
+                }
+                else
+                {
+                    waiting.Add(i);
+                }
                 continue;
             }
             PairInOrder(items, waiting, candidates.GetRange(next, named - next), shown);
