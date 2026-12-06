@@ -955,7 +955,9 @@ internal static class Program
     }
 
     // The test's own tray icon shows in the grid at a refresh, a left and then a right
-    // click on its tile reach it as such, the window like Steam's menu that the right
+    // click on its tile reach it as such, a window like a Qt menu at the resting mouse just
+    // after the left click is moved to the tile (CheckMenuAtRestingMouse), the window like
+    // Steam's menu that the right
     // click opens far away is moved to the tile, so is the first of two like Qt's menus
     // but not the second (CheckQtMenus), the grid stays open, a drag moves the tile
     // (DragTestIcon), and the tile goes when the icon does. Returns the open grid and where
@@ -988,13 +990,15 @@ internal static class Program
                 // 5 s: halfway between the two rates, well clear of both.
                 Check(waited > 5, "an unused grid reads the tray only every 10 s, not every 2 s", $"the icon showed after {waited:0.0} s");
             }
+            var t = tile.Bounds;
+            var tileCentre = new Point(t.X + t.Width / 2, t.Y + t.Height / 2);
+            var sinceClick = Stopwatch.StartNew();
             tile.Invoke();
             WaitUntil("a left click on its tile reaches it as a left click", () => icon.Clicks.SequenceEqual([MouseButtons.Left]));
+            CheckMenuAtRestingMouse(grid, tileCentre, monitor, sinceClick);
             // Where Steam opens its menu on the owner's 150 % monitor: 1280 px right of and
             // 433 px above the click (docs/research/uia-tray.md "Where Steam's menu opens"),
             // at its size at 100 % scaling.
-            var t = tile.Bounds;
-            var tileCentre = new Point(t.X + t.Width / 2, t.Y + t.Height / 2);
             var steamPlace = new Rectangle(tileCentre.X + 1280, tileCentre.Y - 433, Px(monitor, 248), Px(monitor, 456));
             icon.OpenMenus = () => [TestWindow.SteamLikeMenu(steamPlace)];
             var menuPoint = RightClickTile(grid, tile, icon, tileCentre, "a right click on its tile reaches it as a right click");
@@ -1116,6 +1120,41 @@ internal static class Program
         var submenu = icon.Menus[1];
         Check(submenu.Bounds.Location == second.Location, "the app leaves the second one, opened right after it like a submenu, where it is",
             $"it is at {submenu.Bounds}, opened at {second}");
+    }
+
+    // A window like a Qt menu that opens where the mouse rests, away from the grid, soon
+    // after a click on a tile that didn't come from the mouse (UI Automation, like Enter or
+    // the menu key): like a program that opens its menu where the mouse is. The app moves
+    // it to the tile, as the mouse hasn't moved since the click. One at the mouse after the
+    // mouse moved away (the user's, in another program) stays there (To do 25): left to the
+    // user's test, as the test never moves the mouse. The test opens the window itself;
+    // skipped next to the grid, where it would be at the click already, and past the app's
+    // 1 s watch after the click.
+    private static void CheckMenuAtRestingMouse(AppWindow grid, Point tileCentre, Screen monitor, Stopwatch sinceClick)
+    {
+        const string what = "after a click not from the mouse, a window like a Qt menu at the mouse is moved to the tile";
+        var mouse = Cursor.Position;
+        var screen = Screen.FromPoint(mouse);
+        var place = new Rectangle(mouse, new Size(Px(screen, 248), Px(screen, 200)));
+        var nearPlace = place;
+        nearPlace.Inflate(Px(screen, 100), Px(screen, 100));
+        if (nearPlace.IntersectsWith(grid.Bounds))
+        {
+            Skipped($"{what}: the mouse is next to the grid");
+            return;
+        }
+        using var menu = TestWindow.QtLikeMenu(place);
+        var opened = sinceClick.Elapsed.TotalSeconds;
+        // 0.8 s: the app's watch starts a little after the test's watch, and takes the
+        // window's "shown" event in its own time.
+        if (opened > 0.8)
+        {
+            Skipped($"{what}: it opened {opened:0.0} s after the click, too late to tell");
+            return;
+        }
+        var area = monitor.WorkingArea;
+        WaitUntil(what, () => Corners(menu.Bounds).Contains(tileCentre) && area.Contains(menu.Bounds),
+            found: () => $"it is at {menu.Bounds}, opened at {place}, the tile's centre at {tileCentre}, the mouse now at {Cursor.Position}");
     }
 
     private static Point[] Corners(Rectangle r) =>

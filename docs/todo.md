@@ -11,7 +11,6 @@ Next number: 29. Numbers are permanent: never renumber or reuse one; to move a t
 ### Bugs me
 
 ### Someday
-- To do 25: Leave other apps' menus alone after a grid click (small; user 2026-12-05): docs/todo/25-other-apps-menus-moved.md
 - To do 28: Change the volume from the grid (medium; user 2026-12-06): docs/todo/28-volume-in-grid.md
 
 ## Later, only if the user asks

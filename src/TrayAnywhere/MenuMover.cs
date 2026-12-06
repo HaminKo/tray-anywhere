@@ -19,7 +19,8 @@ namespace TrayAnywhere;
 // After each forwarded click, two WinEvent hooks tell the app when any window shows,
 // hides or moves; when a menu of a known kind opens soon after the click and far from it,
 // the app moves it there. Steam and Malwarebytes move their window themselves after it
-// shows; each of those moves is corrected the same way.
+// shows; each of those moves is corrected the same way. A menu that opens at the mouse
+// once the mouse has left the click is the user's, in another program say: left there.
 // Only known kinds: other programs' popups (notifications, say) look like menus by their
 // window styles, and would be moved too (docs/decisions.md, 2026-11-16 and 2026-12-04).
 // A program that runs as administrator (OBS here) can't be moved: Windows refuses.
@@ -46,7 +47,7 @@ internal sealed class MenuMover : IDisposable
     private const string Malwarebytes = "Malwarebytes";
     // A menu this close to the click, in pixels, is where it belongs: the program put it
     // right, or the app just moved it there (its own move raises a "moved" event too,
-    // which must not move it again).
+    // which must not move it again). The same distance tells a menu at the mouse.
     private const int Near = 50;
     // How long after a click, in ms, a menu that opens counts as the click's; also how
     // long the hooks stay after the last click while no such menu is open. Menus showed
@@ -64,15 +65,18 @@ internal sealed class MenuMover : IDisposable
     // Where the last click's menu belongs, and when that click was (Environment.TickCount64).
     private Point clickPoint;
     private long clickTime;
+    // Where the mouse was at that click: at clickPoint for a click with the mouse, anywhere
+    // for one with the keyboard (Enter, the menu key).
+    private Point mouseAtClick;
     // The menu the last click opened, once seen.
     private IntPtr menu;
-    // True once a menu showed after the last click: only that first one is moved, so a
+    // True once a menu showed after the last click: only that first one can be moved, so a
     // submenu that opens next to its item stays there. Steam reuses one window for every
     // menu, which shows again after each click.
     private bool found;
     // True while that menu is open: the app moves it. Not one opened later than WatchTime
     // after a click in the grid, from the real icon on the main taskbar, say, where the
-    // program puts it right.
+    // program puts it right; nor one the user opened elsewhere (OpenedElsewhere).
     private bool moving;
 
     // alsoGuiTest: for the GUI test's copy of the app, which also moves the test's own
@@ -92,6 +96,7 @@ internal sealed class MenuMover : IDisposable
     {
         this.clickPoint = clickPoint;
         clickTime = Environment.TickCount64;
+        mouseAtClick = Cursor.Position;
         found = false;
         if (!timer.Enabled)
         {
@@ -148,7 +153,7 @@ internal sealed class MenuMover : IDisposable
             }
             found = true;
             menu = window;
-            moving = true;
+            moving = !OpenedElsewhere(window);
         }
         else if (eventType == EventObjectHide && window == menu)
         {
@@ -192,9 +197,7 @@ internal sealed class MenuMover : IDisposable
             return;
         }
         var bounds = Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
-        var near = bounds;
-        near.Inflate(Near, Near);
-        if (near.Contains(clickPoint))
+        if (IsNear(bounds, clickPoint))
         {
             return;
         }
@@ -209,6 +212,28 @@ internal sealed class MenuMover : IDisposable
         {
             SetWindowPos(window, IntPtr.Zero, place.X, place.Y, 0, 0, SwpNoSize | SwpNoZOrder | SwpNoActivate);
         }
+    }
+
+    // True for a menu at the mouse once the mouse has moved away from the click: the user
+    // opened it there, with a right click in another program soon after a click on a tile
+    // that opened no menu, say (To do 25). The click's menu opens at the click, at the
+    // mouse where it was then (a program that asks where the mouse is, after a click with
+    // the keyboard), or far from both: where Explorer or Steam put it.
+    private bool OpenedElsewhere(IntPtr window)
+    {
+        if (!GetWindowRect(window, out var r))
+        {
+            return false;
+        }
+        var bounds = Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
+        return IsNear(bounds, Cursor.Position) && !IsNear(bounds, mouseAtClick) && !IsNear(bounds, clickPoint);
+    }
+
+    private static bool IsNear(Rectangle bounds, Point point)
+    {
+        var near = bounds;
+        near.Inflate(Near, Near);
+        return near.Contains(point);
     }
 
     // A window's class name and title. One longer than 63 characters comes back cut to
