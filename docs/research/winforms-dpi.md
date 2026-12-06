@@ -43,6 +43,12 @@ Not about scaling, but WinForms window behaviour of the same grid.
 ## 2026-11-21: the grid's settings gear (seen in the screenshots, To do 19)
 - A `Button` in the grid with a pixel-size font (Segoe Fluent Icons, 14 px at 100 %), set in `OnLoad` after the first move, as the settings window's text: the right size at 150 % (DISPLAY5) and 100 % (DISPLAY6). The font set in the constructor wasn't tried; the Labels' measurement above says it would shrink on DISPLAY6.
 
+## 2026-12-06: the right-click menu opens on the next monitor (measured)
+- Seen by the owner: a floating button at the right edge of the left monitor (DISPLAY1); its right-click menu opened on the main monitor to its right, its left edge at that monitor's edge, not at the mouse (screenshot).
+- Measured with a plain `ContextMenuStrip` (PowerShell 5.1, so .NET Framework's WinForms, per-monitor aware): `Show` at x = -25 on DISPLAY1 (its right edge at x = 0) gave the menu x = 0..229 on DISPLAY2. So WinForms opens the menu to the right of the click, then keeps it inside the free area of the monitor that holds most of it, the neighbour here, instead of flipping it to the left of the click on the click's monitor. The app's own menu (.NET 10) did the same in the screenshot. In WinForms' source this is `ToolStripDropDown`'s placement with `Screen.FromRectangle` (from memory, not read).
+- Not the app's code: the menu's "Settings..." already opens the settings window on the button's monitor (it said "(this one)" for DISPLAY1 in the screenshot), and MenuMover doesn't touch WinForms' menus.
+- Possible fix (not tried): show the menu ourselves at the click, with `ToolStripDropDownDirection.BelowLeft` (or AboveLeft) when it doesn't fit to the right on the click's monitor; for the buttons and the grid, which share AppMenu.
+
 ## Sources
 - High DPI support in Windows Forms: https://learn.microsoft.com/en-us/dotnet/desktop/winforms/high-dpi-support-in-windows-forms
 - Own measurements on this PC (logs written from the app, removed after).
