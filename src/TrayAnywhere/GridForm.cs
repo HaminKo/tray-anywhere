@@ -189,7 +189,6 @@ internal sealed class GridForm : Form
         {
             return;
         }
-        TopWindow.KeepOnTop(this);
         if (state.Pinned.Count != shown.Pinned.Count || state.Overflow.Count != shown.Overflow.Count || state.Problem != shown.Problem)
         {
             LayOut(state);
@@ -562,8 +561,8 @@ internal sealed class GridForm : Form
     // Windows can drop the grid's always-on-top flag: opened through the hotkey (which lets
     // the app take the front), the window is created without it, though TopMost is set
     // (traced in To do 3 step B; docs/research/winforms-dpi.md). So the grid sets it again
-    // once it shows, after Windows has activated and ordered it, and checks it at every
-    // refresh (ShowState).
+    // once it shows, after Windows has activated and ordered it; later the app checks it
+    // every 0.5 s (App.CheckInFront).
     protected override void OnShown(EventArgs e)
     {
         base.OnShown(e);

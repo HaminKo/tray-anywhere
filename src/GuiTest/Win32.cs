@@ -30,6 +30,7 @@ internal static class Win32
     // The always-on-top flag among a window's extended styles.
     public const int WsExTopmost = 0x8;
     public const uint SwpNoSize = 0x1;
+    public const uint SwpNoMove = 0x2;
     public const uint SwpNoZOrder = 0x4;
     public const uint SwpNoActivate = 0x10;
     // The parent of message-only windows, such as the app's hotkey window.
@@ -69,6 +70,12 @@ internal static class Win32
     {
         public int Left, Top, Right, Bottom;
     }
+
+    public delegate bool EnumWindowsProc(IntPtr window, IntPtr param);
+
+    // The top windows from the front, until the callback returns false.
+    [DllImport("user32.dll")]
+    public static extern bool EnumWindows(EnumWindowsProc callback, IntPtr param);
 
     [DllImport("user32.dll")]
     public static extern bool PostMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);

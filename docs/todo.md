@@ -1,5 +1,5 @@
 ## Where we are
-- Now: To do 27 (the floating buttons stay on top)
+- Now: no to-do open (Bugs me is empty)
 - Next: none (Bugs me is empty)
 - Updated: 2026-12-06
 
@@ -7,7 +7,6 @@
 Next number: 29. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
-- To do 27: The floating buttons stay on top (small; user 2026-12-06): docs/todo/27-buttons-stay-on-top.md
 
 ### Bugs me
 

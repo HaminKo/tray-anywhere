@@ -85,6 +85,9 @@ internal sealed class FloatingButton : Form
     // The monitor the button is on.
     public Screen Monitor { get; }
 
+    // Always on top, as set for this monitor.
+    public bool OnTop => onTop;
+
     // The tooltip names the keys that open the grid too.
     public void ShowHotkey(string hotkeyName) => toolTip.SetToolTip(this, $"Tray icons ({hotkeyName})");
 
@@ -158,7 +161,7 @@ internal sealed class FloatingButton : Form
     }
 
     // Windows may create it without its always-on-top flag, as it did the grid
-    // (docs/research/winforms-dpi.md).
+    // (docs/research/winforms-dpi.md). Later the app checks it every 0.5 s (App.CheckInFront).
     protected override void OnShown(EventArgs e)
     {
         base.OnShown(e);

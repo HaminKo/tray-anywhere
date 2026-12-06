@@ -160,6 +160,7 @@ internal static class Program
     {
         using var app = new TestedApp(settingsPath);
         var buttons = CheckButtons(app, monitors, savedPlace);
+        ComesBackInFront(buttons[0], $"the button on {Key(monitors[0])}");
         ToastToMouse();
         OpenAndClose(app, buttons, monitors);
         var (grid, draggedIcon) = TestIconInGrid(app, buttons[0], monitors[0]);
@@ -866,6 +867,25 @@ internal static class Program
         return buttons;
     }
 
+    // A window of the app (a button, the grid) that sinks below a normal window comes back
+    // in front of it, always on top again, without taking the focus: the app checks every
+    // 0.5 s. Sunk the one way known: put behind a normal window, which also takes its
+    // always-on-top flag away. The owner saw buttons sink with the flag kept; no way to do
+    // that was found (docs/research/winforms-dpi.md), so that case is the owner's test.
+    // Whether it sank isn't checked: the app could lift it again before the check.
+    private static void ComesBackInFront(AppWindow window, string name)
+    {
+        using var cover = TestWindow.Cover(window.Bounds);
+        var hadFocus = Win32.GetForegroundWindow() == window.Handle;
+        Check(window.PlaceBehind(cover.Handle), $"{name} is put behind a normal window", "Windows refused");
+        WaitUntil($"{name} comes back in front of it, always on top", () => window.IsOnTop && window.IsInFrontOf(cover.Handle), seconds: 2);
+        // The grid has the focus from its opening, so only a button can show taking it.
+        if (!hadFocus)
+        {
+            Check(Win32.GetForegroundWindow() != window.Handle, $"{name} didn't take the focus", "it did");
+        }
+    }
+
     // A click on a button opens the grid next to it; a click on another monitor's button
     // moves the grid there; a second click closes it. The hotkey opens it on the monitor
     // the mouse is on, and closes it again.
@@ -875,6 +895,7 @@ internal static class Program
         var grid = WaitForGrid(app, monitors[0], $"a click on the button opens the grid on {Key(monitors[0])}");
         CheckNextToButton(grid, buttons[0], monitors[0], below: true);
         Check(grid.IsOnTop, "the grid is always on top", "it isn't");
+        ComesBackInFront(grid, "the grid");
         CheckTiles(grid);
 
         var last = buttons[0];

@@ -2,6 +2,15 @@
 
 Each entry: `## YYYY-MM-DD: decision`, then the reason, who decided, and what was rejected and why. Newest first.
 
+## 2026-12-06: A sunk button or grid is put in front again every 0.5 s, only when sunk
+- What: `TopWindow.KeepOnTop` sets `HWND_TOPMOST` (without activating) when the window's always-on-top flag is gone, or when a visible, uncloaked window without the flag that overlaps it comes before it in `EnumWindows`' order. The 0.5 s full-screen timer (`App.CheckInFront`) calls it for each button that shows with Always on top on, after the full-screen check, and for the open grid; the grid's refresh no longer does. Built in To do 27.
+- Reason: the owner's buttons sank below normal windows with the flag kept, so the old check (flag gone) never acted (measured: docs/research/winforms-dpi.md "2026-12-06"). Only when sunk, because `HWND_TOPMOST` also lifts the window above other always-on-top windows, such as notification popups in the same corner. Only windows that overlap it count (code review): a taskbar that Windows took the flag from during a full-screen program stays in front of other windows (docs/research/full-screen.md), and Windows' own layers (Start, Search) may show without the flag; lifting for those would happen at every check for nothing.
+- Decided by: the owner (Claude's suggestions: the grid too; no hunt for the cause first), To do 27.
+- Rejected:
+  - Finding out first what sinks them (a window logger for a day, PowerToys quit for a day): the fix works whatever the cause; the cause stays unknown.
+  - `HWND_TOPMOST` every 0.5 s without the check: it would jump above notification popups and other always-on-top windows each time.
+  - Any window in front counting, overlapping or not (the first version): simpler by a few lines, but lifts for the windows above.
+
 ## 2026-12-06: The app places its right-click menu itself, at the click on that monitor
 - What: the buttons' and the grid's WndProc hand WM_CONTEXTMENU (a right click, the menu key, Shift+F10) to `AppMenu.OpenAtClick`. It opens the menu right of and below the click where it fits in that monitor's free area, else left of or above it, as Windows' own menus do; then places it again by its real size. The menu key opens it in the window's middle, as WinForms did; a right click on the grid's title bar still gives Windows' window menu. Built in To do 26.
 - Reason: WinForms opens a `ContextMenuStrip` to the right of the click and then keeps it inside the monitor that holds most of it, so at a monitor's right edge it showed on the monitor beyond. Its size before it shows is off, by 52 px on a monitor with other scaling than the menu had (measured: docs/research/winforms-dpi.md), hence the second placing.

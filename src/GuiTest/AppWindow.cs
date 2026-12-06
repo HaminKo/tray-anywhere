@@ -51,6 +51,28 @@ internal sealed class AppWindow
 
     public bool IsOnTop => (GetWindowLong(Handle, GwlExStyle) & WsExTopmost) != 0;
 
+    // True when this window comes before the other one in Windows' order of windows from
+    // the front, so it shows over it where the two overlap.
+    public bool IsInFrontOf(IntPtr other)
+    {
+        var first = IntPtr.Zero;
+        EnumWindows((window, _) =>
+        {
+            if (window == Handle || window == other)
+            {
+                first = window;
+                return false;
+            }
+            return true;
+        }, IntPtr.Zero);
+        return first == Handle;
+    }
+
+    // Puts this window right behind the other one, as any program can, without activating
+    // it. Behind a window that isn't always on top, Windows also takes its always-on-top
+    // flag away (measured, To do 27). False when Windows refused.
+    public bool PlaceBehind(IntPtr other) => SetWindowPos(Handle, other, 0, 0, 0, 0, SwpNoSize | SwpNoMove | SwpNoActivate);
+
     // Still shown: false once the window is closed (its handle is gone then too).
     public bool IsOpen => IsWindowVisible(Handle);
 

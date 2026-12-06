@@ -38,6 +38,11 @@ internal sealed class TestWindow : IDisposable
     public static TestWindow FullScreen(Screen monitor) =>
         new("tray-anywhere-gui-test", "tray-anywhere GUI test: full screen", WsExTopmost | WsExToolWindow | WsExNoActivate | WsExLayered, monitor.Bounds, alpha: 3);
 
+    // A normal window over one of the app's, not always on top, like any program's window
+    // that covers it. Almost see-through (1 %), as the full-screen one.
+    public static TestWindow Cover(Rectangle place) =>
+        new("tray-anywhere-gui-test", "tray-anywhere GUI test: cover", WsExToolWindow | WsExNoActivate | WsExLayered, place, alpha: 3);
+
     // The classes' window procedure does what Windows does by default. In a static field,
     // so the garbage collector keeps it while Windows may call it.
     private static readonly WndProc DefaultProc = DefWindowProc;
@@ -81,6 +86,8 @@ internal sealed class TestWindow : IDisposable
     }
 
     public Rectangle Bounds => Win32.Bounds(handle);
+
+    public IntPtr Handle => handle;
 
     public void Dispose() => DestroyWindow(handle);
 

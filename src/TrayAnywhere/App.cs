@@ -48,10 +48,11 @@ internal sealed class App : ApplicationContext
     private readonly MenuMover menuMover;
     // Moves Windows' notification popups to the monitor the mouse is on.
     private readonly ToastMover toastMover = new();
-    // Hides each button while a full-screen window is in front on its monitor. Checked as
-    // often as the grid's refresh: a button shows over a video that has just gone full
-    // screen for at most 0.5 s.
-    private readonly Timer fullScreenTimer = new() { Interval = 500 };
+    // Hides each button while a full-screen window is in front on its monitor, and puts the
+    // buttons and the grid in front again when they have sunk. Checked as often as the
+    // grid's refresh: a button shows over a video that has just gone full screen, or stays
+    // under a window that has covered it, for at most 0.5 s.
+    private readonly Timer frontTimer = new() { Interval = 500 };
 
     // hotkey: made by Program, which says so first if another program has the keys. The
     // app disposes hotkey and menuMover.
@@ -71,8 +72,8 @@ internal sealed class App : ApplicationContext
         _ = reader.ReadAsync(openIfMissing: true);
         MakeButtons();
         SystemEvents.DisplaySettingsChanged += OnMonitorsChanged;
-        fullScreenTimer.Tick += (_, _) => HideUnderFullScreen();
-        fullScreenTimer.Start();
+        frontTimer.Tick += (_, _) => CheckInFront();
+        frontTimer.Start();
     }
 
     // The hotkey as set, e.g. "Alt+`", for the buttons' tooltips.
@@ -192,12 +193,23 @@ internal sealed class App : ApplicationContext
 
     // Every 0.5 s: each button hides while a full-screen window (a video, a game) is in
     // front on its monitor, and shows again once none is (owner's choice, To do 18). A
-    // hidden button keeps its place, so the hotkey's grid still opens next to it.
-    private void HideUnderFullScreen()
+    // hidden button keeps its place, so the hotkey's grid still opens next to it. A button
+    // that shows with Always on top, and the open grid, are put in front again if they
+    // have sunk below other windows (To do 27). After the full-screen check, so a button
+    // under a full-screen window stays hidden.
+    private void CheckInFront()
     {
         foreach (var button in buttons)
         {
             ShowUnlessFullScreen(button);
+            if (button.Visible && button.OnTop)
+            {
+                TopWindow.KeepOnTop(button);
+            }
+        }
+        if (grid != null)
+        {
+            TopWindow.KeepOnTop(grid);
         }
     }
 
@@ -408,7 +420,7 @@ internal sealed class App : ApplicationContext
             }
             settingsWindow?.Dispose();
             refreshTimer.Dispose();
-            fullScreenTimer.Dispose();
+            frontTimer.Dispose();
             hotkey.Dispose();
             menuMover.Dispose();
             toastMover.Dispose();

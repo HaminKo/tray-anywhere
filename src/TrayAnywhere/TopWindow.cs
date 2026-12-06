@@ -9,17 +9,55 @@ namespace TrayAnywhere;
 // they and the settings window stay inside the free area of their own monitor.
 internal static class TopWindow
 {
-    // Sets a window's always-on-top flag again, only if it is gone: Windows can drop it
-    // (docs/research/winforms-dpi.md). Only when gone, because setting it also lifts the
-    // window above other always-on-top windows, such as notification popups in the same
-    // corner. Not through Form.TopMost, which would also activate the window and take the
-    // keyboard focus.
+    // Puts a window in front again with its always-on-top flag, only when needed: Windows
+    // can drop the flag (the grid), and a window can sink below normal windows with the
+    // flag kept (the buttons; what sinks them is unknown; docs/research/winforms-dpi.md).
+    // Only when needed, because setting it also lifts the window above other always-on-top
+    // windows, such as notification popups in the same corner. Not through Form.TopMost,
+    // which would also activate the window and take the keyboard focus.
     public static void KeepOnTop(Form window)
     {
-        if ((GetWindowLong(window.Handle, GwlExStyle) & WsExTopmost) == 0)
+        var handle = window.Handle;
+        if ((GetWindowLong(handle, GwlExStyle) & WsExTopmost) == 0 || Sunk(handle))
         {
-            SetWindowPos(window.Handle, HwndTopmost, 0, 0, 0, 0, SwpNoSize | SwpNoMove | SwpNoActivate);
+            SetWindowPos(handle, HwndTopmost, 0, 0, 0, 0, SwpNoSize | SwpNoMove | SwpNoActivate);
         }
+    }
+
+    // True when a window the user can see, and that isn't always on top, is in front of
+    // this one where the two overlap: Windows keeps such windows behind the always-on-top
+    // ones, so this one has sunk. Only where they overlap: a taskbar that Windows took the
+    // flag from during a full-screen program stays in front of other windows (measured,
+    // docs/research/full-screen.md), and lifting the window for one that covers nothing
+    // would put it above notification popups for nothing. EnumWindows gives the top
+    // windows from the front, so in its place it stops after the few always-on-top windows
+    // in front of this one.
+    private static bool Sunk(IntPtr window)
+    {
+        if (!FullScreen.VisibleBounds(window, out var bounds))
+        {
+            return false;
+        }
+        var sunk = false;
+        // Returns true to go on to the next window, false to stop.
+        EnumWindows((other, _) =>
+        {
+            if (other == window)
+            {
+                return false;
+            }
+            sunk = IsWindowVisible(other) && !FullScreen.IsCloaked(other) && (GetWindowLong(other, GwlExStyle) & WsExTopmost) == 0
+                && FullScreen.VisibleBounds(other, out var visible) && Overlap(visible, bounds);
+            return !sunk;
+        }, IntPtr.Zero);
+        return sunk;
+    }
+
+    // An area in common, not only a shared edge or a window 0 pixels wide.
+    private static bool Overlap(Rectangle a, Rectangle b)
+    {
+        var common = Rectangle.Intersect(a, b);
+        return common.Width > 0 && common.Height > 0;
     }
 
     // The point nearest to the given place where a window of this size is fully inside
@@ -63,6 +101,14 @@ internal static class TopWindow
     {
         public int Left, Top, Right, Bottom;
     }
+
+    private delegate bool EnumWindowsProc(IntPtr window, IntPtr param);
+
+    [DllImport("user32.dll")]
+    private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr param);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(IntPtr window);
 
     [DllImport("user32.dll")]
     private static extern int GetWindowLong(IntPtr window, int index);

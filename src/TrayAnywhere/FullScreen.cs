@@ -58,13 +58,15 @@ internal static class FullScreen
         return found;
     }
 
-    private static bool IsCloaked(IntPtr window) =>
+    // Also for TopWindow, which passes over the same windows.
+    public static bool IsCloaked(IntPtr window) =>
         DwmGetWindowAttribute(window, DwmwaCloaked, out int cloaked, sizeof(int)) == 0 && cloaked != 0;
 
     // The window as it shows, in physical pixels. Not GetWindowRect: that includes Windows'
     // invisible resize border, with which a maximized window reaches 8 to 11 px into the
-    // next monitor (measured), where it would count as a window in front.
-    private static bool VisibleBounds(IntPtr window, out Rectangle bounds)
+    // next monitor (measured), where it would count as a window in front. Also for
+    // TopWindow.
+    public static bool VisibleBounds(IntPtr window, out Rectangle bounds)
     {
         var ok = DwmGetWindowAttribute(window, DwmwaExtendedFrameBounds, out Rect r, Marshal.SizeOf<Rect>()) == 0;
         bounds = Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);

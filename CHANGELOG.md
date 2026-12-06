@@ -7,6 +7,7 @@ All notable changes to tray-anywhere. The format follows [Keep a Changelog](http
 - Right-click menus that opened on the main monitor now open at the popup: Windows' own (Windows Security, Safely Remove Hardware), those of apps built with Qt (Battle.net, OBS) and Malwarebytes' window. Not for an app that runs as administrator.
 - When two copies of an app each show a tray icon (two VLC windows), the second one's tile no longer shows another app's picture, and the tiles after it keep theirs.
 - The right-click menu of the floating button and of the popup opens at the click on its own monitor, also at that monitor's edge, where it opened on the monitor beside it.
+- The floating buttons (with Always on top on) and the popup could end up behind other windows; they now come back in front within half a second, without taking the focus.
 
 ## 0.1.0 - 2026-11-23
 The first release.
