@@ -3,6 +3,9 @@ All notable changes to tray-anywhere. The format follows [Keep a Changelog](http
 
 ## Unreleased
 
+### Fixed
+- Right-click menus that opened on the main monitor now open at the popup: Windows' own (Windows Security, Safely Remove Hardware), those of apps built with Qt (Battle.net, OBS) and Malwarebytes' window. Not for an app that runs as administrator.
+
 ## 0.1.0 - 2026-11-23
 The first release.
 

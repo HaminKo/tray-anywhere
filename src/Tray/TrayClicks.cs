@@ -9,7 +9,10 @@ namespace Tray;
 // itself, not on a place on the screen: the mouse doesn't move, and overflow icons are
 // clicked while the flyout stays closed (measured on build 26300; see
 // docs/research/uia-tray.md "Spike step D"). Where the app's menu or window then appears
-// is up to the app: at the mouse for Steam and Discord, above its icon for OneDrive.
+// is up to the app: at the mouse for Steam and Discord, above its icon for OneDrive, and
+// at the point Explorer sends with the click for Windows' own menus and Qt programs: the
+// icon's place, for a hidden icon below the main monitor ("2026-12-03: right-click menus
+// on the main monitor"). The app's MenuMover moves known kinds to the click.
 public static class TrayClicks
 {
     // A left click: the button's Invoke pattern, the one action Explorer's tray buttons

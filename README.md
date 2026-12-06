@@ -76,7 +76,8 @@ Add `-- screenshots` to save pictures of the settings window and of the popup on
 How the release zip is made: [docs/releasing.md](docs/releasing.md).
 
 ## Known limitations
-- Some apps open their right-click menu next to the real tray on the main monitor, not at the mouse. tray-anywhere can't change that.
+- Some apps open their right-click menu next to the real tray on the main monitor, not at the popup. tray-anywhere moves the menus it knows to the popup: Steam's, Windows' own, those of apps built with Qt (like Battle.net), and Malwarebytes' window. Others, like OneDrive's window, still open on the main monitor.
+- An app that runs as administrator keeps its menu on the main monitor: Windows doesn't let tray-anywhere move it.
 - Icon pictures may look a little different from the real tray icons. Hidden icons show the picture Windows saved when the app first showed its icon, so a badge or status change (like a red dot) may be missing.
 - The floating button stays on top, so it covers a corner of the window under it (not of a full-screen one: there it hides). Drag it somewhere else, untick "Always on top" for that monitor in Settings... (then any window over it hides it; the hotkey still works), or turn the button off there.
 - tray-anywhere isn't signed. With Smart App Control turned on (Windows Security > App & browser control), Windows may block it, and Windows has no way to allow a single app there.

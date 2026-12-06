@@ -18,11 +18,12 @@ internal sealed class TestIcon : IDisposable
     public TestIcon() => icon.MouseClick += (_, e) =>
     {
         Clicks.Add(e.Button);
-        // As Steam does on a right click: a menu, in the wrong place; a new one each time.
-        if (e.Button == MouseButtons.Right && !MenuPlace.IsEmpty)
+        // As a program does on a right click: its menu, in the wrong place; new ones each
+        // time.
+        if (e.Button == MouseButtons.Right && OpenMenus != null)
         {
-            Menu?.Dispose();
-            Menu = TestWindow.SteamLikeMenu(MenuPlace);
+            CloseMenus();
+            Menus = OpenMenus();
         }
     };
 
@@ -30,28 +31,31 @@ internal sealed class TestIcon : IDisposable
     // while the test waits (Checks.WaitUntil lets its messages through).
     public List<MouseButtons> Clicks { get; } = [];
 
-    // Where a right click opens a window like Steam's tray menu
-    // (TestWindow.SteamLikeMenu); empty: none.
-    public Rectangle MenuPlace { get; set; }
+    // What a right click opens: windows like a program's tray menu (TestWindow.SteamLikeMenu,
+    // TestWindow.QtLikeMenu), in the order they show; null: nothing.
+    public Func<TestWindow[]>? OpenMenus { get; set; }
 
-    // That window, from the last right click.
-    public TestWindow? Menu { get; private set; }
+    // Those windows, from the last right click.
+    public TestWindow[] Menus { get; private set; } = [];
 
-    // Closes the window like Steam's menu, if one is open.
-    public void CloseMenu()
+    // Closes the windows from the last right click, if any are open.
+    public void CloseMenus()
     {
-        Menu?.Dispose();
-        Menu = null;
+        foreach (var menu in Menus)
+        {
+            menu.Dispose();
+        }
+        Menus = [];
     }
 
     // A balloon from the icon, as old tray programs show one; Windows shows it as a
     // notification popup (a toast).
     public void ShowBalloon(string text) => icon.ShowBalloonTip(5000, Name, text, ToolTipIcon.None);
 
-    // Takes the icon out of the tray, and closes its window like Steam's menu.
+    // Takes the icon out of the tray, and closes the windows from its last right click.
     public void Dispose()
     {
-        Menu?.Dispose();
+        CloseMenus();
         icon.Dispose();
     }
 }

@@ -20,6 +20,14 @@ internal sealed class TestWindow : IDisposable
     public static TestWindow SteamLikeMenu(Rectangle place) =>
         new("SDL_app", "Menu", WsExTopmost | WsExToolWindow | WsExNoActivate, place, alpha: null);
 
+    // A window like a Qt program's tray menu (Battle.net's, OBS's) as the app knows it: a
+    // class that starts with "Qt" and holds "QWindowPopup", always on top. The test's tray
+    // icon opens it where Qt programs open theirs from a hidden icon, at the bottom left
+    // of the main monitor. Every copy of the app moves it, as it moves every Qt program's
+    // menu, but only within 1 s of a click in its own grid.
+    public static TestWindow QtLikeMenu(Rectangle place) =>
+        new("Qt0QWindowPopupSaveBits", "tray-anywhere GUI test: Qt menu", WsExTopmost | WsExToolWindow | WsExNoActivate, place, alpha: null);
+
     // A window over the whole monitor, like a full-screen video or game, without the
     // focus. Always on top, as many games are: a normal window that never had the focus
     // stayed behind the user's windows there (measured: once shown near the back, once
@@ -56,7 +64,7 @@ internal sealed class TestWindow : IDisposable
     }
 
     // Registers the window class before its first window: class names count per program,
-    // so this SDL_app doesn't clash with Steam's. Registered once; the second window of a
+    // so this SDL_app doesn't clash with Steam's. Registered once; a later window of a
     // class finds it there already.
     private static void Register(string className)
     {

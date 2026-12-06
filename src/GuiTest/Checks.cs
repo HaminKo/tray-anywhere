@@ -58,6 +58,19 @@ internal static class Checks
         }
     }
 
+    // Waits this many seconds, for a check that something doesn't happen, letting this
+    // thread's window messages through meanwhile: the app's move of one of the test's
+    // windows waits until this thread answers.
+    public static void Pause(double seconds)
+    {
+        var watch = Stopwatch.StartNew();
+        while (watch.Elapsed.TotalSeconds < seconds)
+        {
+            Application.DoEvents();
+            Thread.Sleep(50);
+        }
+    }
+
     // Waits until find returns something, and returns that.
     public static T WaitFor<T>(string what, Func<T?> find, double seconds = 5) where T : class
     {

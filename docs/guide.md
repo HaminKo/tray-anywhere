@@ -5,6 +5,8 @@ The basics are in the [README](../README.md). This page has the details.
 ## The popup
 Press Alt+` (Alt and the key left of 1 on a US keyboard; you can pick other keys, see [Settings](#the-hotkey) below): the popup opens on the monitor the mouse is on and stays on top until you close it with its X, Escape or the same keys again. Left- or right-click an icon in it as you would in the real tray.
 
+Some apps open their menu on the main monitor, at the place of their icon in the real tray. tray-anywhere moves those it knows to the icon you clicked in the popup: Steam's menu, Windows' own menus (Windows Security, Safely Remove Hardware), menus of apps built with Qt (Battle.net, OBS) and Malwarebytes' window. A submenu stays next to its item. An app that runs as administrator (for example one with "Run this program as an administrator" ticked in its Properties > Compatibility) keeps its menu on the main monitor, as Windows doesn't let other apps move it ([Known limitations](../README.md#known-limitations)). An app that uses Windows' older scaling mode can move its menu somewhere else again on a monitor with other scaling, as X-Rite Color Assistant did. To fix that, quit the app, right-click its exe, choose Properties > Compatibility > Change high DPI settings, tick "Override high DPI scaling behavior" with "Application", and start the app again. Updating the app may also help.
+
 Drag an icon to another place within its section to change the popup's order; it keeps that order, and "Reset icon order" in the right-click menu or the settings window brings back Windows' order.
 
 While it is open it keeps up with icons that come, go or change. Drag its title bar to move it; it opens there next time.

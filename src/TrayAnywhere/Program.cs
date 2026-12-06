@@ -105,7 +105,7 @@ internal static class Program
                 "Its floating buttons open the grid, and Settings... in their right-click menu sets other keys.",
                 "tray-anywhere");
         }
-        using var app = new App(settings, new Autostart(registryKey), hotkey, new SteamMenu(alsoGuiTest: guiTest));
+        using var app = new App(settings, new Autostart(registryKey), hotkey, new MenuMover(alsoGuiTest: guiTest));
         Application.Run(app);
     }
 }

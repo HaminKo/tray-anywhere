@@ -897,7 +897,8 @@ internal static class Program
 
     // The test's own tray icon shows in the grid at a refresh, a left and then a right
     // click on its tile reach it as such, the window like Steam's menu that the right
-    // click opens far away is moved to the tile, the grid stays open, a drag moves the tile
+    // click opens far away is moved to the tile, so is the first of two like Qt's menus
+    // but not the second (CheckQtMenus), the grid stays open, a drag moves the tile
     // (DragTestIcon), and the tile goes when the icon does. Returns the open grid and where
     // the tile was dragged to (null: skipped). With the mouse elsewhere, the
     // grid reads the tray only every 10 s, so the icon shows about 10 s after the grid
@@ -935,14 +936,11 @@ internal static class Program
             // at its size at 100 % scaling.
             var t = tile.Bounds;
             var tileCentre = new Point(t.X + t.Width / 2, t.Y + t.Height / 2);
-            icon.MenuPlace = new Rectangle(tileCentre.X + 1280, tileCentre.Y - 433, Px(monitor, 248), Px(monitor, 456));
-            // The app puts a menu at the mouse instead, if it is over the grid when the app
-            // takes the click: looked at before and after.
-            var mouseOnGrid = grid.Bounds.Contains(Cursor.Position);
-            tile.RightClick();
-            WaitUntil("a right click on its tile reaches it as a right click", () => icon.Clicks.SequenceEqual([MouseButtons.Left, MouseButtons.Right]));
-            mouseOnGrid |= grid.Bounds.Contains(Cursor.Position);
-            CheckSteamMenuMoved(icon, monitor, mouseOnGrid ? null : tileCentre);
+            var steamPlace = new Rectangle(tileCentre.X + 1280, tileCentre.Y - 433, Px(monitor, 248), Px(monitor, 456));
+            icon.OpenMenus = () => [TestWindow.SteamLikeMenu(steamPlace)];
+            var menuPoint = RightClickTile(grid, tile, icon, tileCentre, "a right click on its tile reaches it as a right click");
+            CheckMenuMoved(icon, steamPlace, "Steam's menu", monitor, menuPoint);
+            CheckQtMenus(grid, tile, icon, tileCentre, monitor);
             Check(grid.IsOpen, "the grid stays open after clicks on its icons", "it closed");
             (grid, dragged) = DragTestIcon(app, grid, button, monitor, icon);
         }
@@ -962,7 +960,7 @@ internal static class Program
     {
         // Closed first: while the test's window like Steam's menu was open, UI Automation
         // timed out reading the grid's tiles (docs/research/gui-testing.md).
-        icon.CloseMenu();
+        icon.CloseMenus();
         // Found again: a refresh may have laid the grid out anew since.
         var tile = WaitFor("the test's icon is in the grid", () => TestIconTile(grid));
         var tiles = SectionTiles(grid, tile.Id);
@@ -1002,15 +1000,29 @@ internal static class Program
         return tile?.Name.Contains(TestIcon.Name) == true;
     }
 
-    // The app moves the test's window like Steam's menu from far away to the click: a
-    // corner at the tile's centre (null: the mouse was over the grid, so the app took the
-    // mouse instead; left to the user's test), the window inside the monitor's free area.
-    private static void CheckSteamMenuMoved(TestIcon icon, Screen monitor, Point? tileCentre)
+    // A right click on the test's tile. Returns where the app puts a menu it opens: the
+    // tile's centre, or null if the mouse was over the grid when the app took the click,
+    // as the app then takes the mouse instead (looked at before and after).
+    private static Point? RightClickTile(AppWindow grid, AppWindow tile, TestIcon icon, Point tileCentre, string what)
     {
-        var menu = icon.Menu;
-        Check(menu != null, "the right click opens the test's window like Steam's menu, far away", "it didn't");
+        var clicks = icon.Clicks.Count;
+        var mouseOnGrid = grid.Bounds.Contains(Cursor.Position);
+        tile.RightClick();
+        WaitUntil(what, () => icon.Clicks.Count == clicks + 1 && icon.Clicks[^1] == MouseButtons.Right);
+        mouseOnGrid |= grid.Bounds.Contains(Cursor.Position);
+        return mouseOnGrid ? null : tileCentre;
+    }
+
+    // The app moves the first of the test's windows like a program's menu (name), opened
+    // far away at place, to the click: a corner at the tile's centre (menuPoint null: the
+    // mouse was over the grid, so the app took the mouse instead; left to the user's
+    // test), the window inside the monitor's free area.
+    private static void CheckMenuMoved(TestIcon icon, Rectangle place, string name, Screen monitor, Point? menuPoint)
+    {
+        var menu = icon.Menus.FirstOrDefault();
+        Check(menu != null, $"the right click opens the test's window like {name}, far away", "it didn't");
         var area = monitor.WorkingArea;
-        if (tileCentre is Point centre)
+        if (menuPoint is Point centre)
         {
             WaitUntil("the app moves it to the tile: a corner at the tile's centre, inside the monitor's free area",
                 () => Corners(menu.Bounds).Contains(centre) && area.Contains(menu.Bounds),
@@ -1018,11 +1030,33 @@ internal static class Program
         }
         else
         {
-            Skipped("the window like Steam's menu at the tile: the mouse was over the grid, so the app puts it at the mouse");
+            Skipped($"the window like {name} at the tile: the mouse was over the grid, so the app puts it at the mouse");
             WaitUntil("the app moves it inside the monitor's free area",
-                () => menu.Bounds.Location != icon.MenuPlace.Location && area.Contains(menu.Bounds),
+                () => menu.Bounds.Location != place.Location && area.Contains(menu.Bounds),
                 found: () => $"it is at {menu.Bounds}, the free area {area}");
         }
+    }
+
+    // A right click that opens two windows like a Qt program's menus, at the bottom left
+    // of the main monitor, where Qt programs and Windows open theirs from a hidden icon
+    // (docs/research/uia-tray.md "Where each menu opened"). The app moves the first to the
+    // click, and leaves the second, which opens right after it as a submenu does, where it
+    // is: only the first menu after a click is moved.
+    private static void CheckQtMenus(AppWindow grid, AppWindow tile, TestIcon icon, Point tileCentre, Screen monitor)
+    {
+        icon.CloseMenus();
+        var main = Screen.PrimaryScreen!;
+        var size = new Size(Px(main, 248), Px(main, 200));
+        var first = new Rectangle(new Point(main.Bounds.Left + Px(main, 40), main.Bounds.Bottom - size.Height), size);
+        var second = new Rectangle(new Point(first.Right, first.Top), size);
+        icon.OpenMenus = () => [TestWindow.QtLikeMenu(first), TestWindow.QtLikeMenu(second)];
+        var menuPoint = RightClickTile(grid, tile, icon, tileCentre, "a second right click on its tile reaches it");
+        CheckMenuMoved(icon, first, "a Qt menu", monitor, menuPoint);
+        // Past the app's 1 s watch after the click: a later window isn't the click's.
+        Pause(1.5);
+        var submenu = icon.Menus[1];
+        Check(submenu.Bounds.Location == second.Location, "the app leaves the second one, opened right after it like a submenu, where it is",
+            $"it is at {submenu.Bounds}, opened at {second}");
     }
 
     private static Point[] Corners(Rectangle r) =>

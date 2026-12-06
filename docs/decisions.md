@@ -2,11 +2,19 @@
 
 Each entry: `## YYYY-MM-DD: decision`, then the reason, who decided, and what was rejected and why. Newest first.
 
+## 2026-12-06: No code for an app that moves its menu away again itself; the guide names Windows' DPI setting
+- What: MenuMover stays as built. X-Rite Color Assistant ran in Windows' older (system) DPI mode and moved its menu somewhere else after each move by the app, on every monitor but the laptop. The owner ticked "Override high DPI scaling behavior: Application" on its exe and also updated it (2.31 to 2.70); its windows now run per-monitor aware (measured) and its menu opens at the click on every monitor (owner: "the windows setting fixed it"). Which of the two fixed it is not known (not tested apart). docs/guide.md "The popup" says how.
+- Reason: Windows places a system-DPI-aware window where the app sends it; X-Rite then moved its menu to a place given by its own math, which can't reach the right half of the left monitor, where the owner's grid is (measured: docs/research/uia-tray.md "X-Rite's menu, measured").
+- Decided by: the owner (Claude's suggestion), To do 23 step B.
+- Rejected:
+  - Copying X-Rite's math into MenuMover: about 30 to 40 hard-to-read lines for one program, and it still couldn't reach the grid on the left monitor.
+  - Only a known limitation: the setting fixed it.
+
 ## 2026-12-04: Tray menus that open on the main monitor are moved to the click: Windows' menus, Qt menus and Malwarebytes' panel, besides Steam's
 - What: the Steam mover (2026-11-16) also moves, within 1 s of a grid click, the first window of these kinds: Windows' menus (class `#32768`) and Qt menus (class starting "Qt" and containing "QWindowPopup") of any program, and Malwarebytes' tray panel (title "ModernTrayView", program Malwarebytes). Only the first such window after a click is moved, so a submenu stays next to its item. The placement, the 50 px rule, the 1 s watch and the correction of later moves stay as for Steam. Built in To do 23 step B.
 - Reason: these programs open their menu at the point Explorer sends with the click, which for an overflow icon is below the main monitor (measured); no other point can be sent. The spike moved Battle.net's, Windows Security's, Safely Remove Hardware's and Malwarebytes' to the click, and they work there (owner). The kinds are exact enough: the owner's Session Inbox popups, the reason a mover for any program's menu was rejected on 2026-11-16, have none of these classes. Measurements: docs/research/uia-tray.md "2026-12-03: right-click menus on the main monitor" and "To do 23 step A".
 - Decided by: the owner (Claude's suggestions, 2026-12-03 and 2026-12-04), To do 23.
-- Open: a program that runs as administrator can't be moved, as Windows refuses (OBS here, which has Windows' "Run this program as an administrator" flag); the owner leaves OBS as it is, and the README's known limitations name such programs. A move to a monitor with other scaling is untested (all three monitors at 150 %).
+- Open: a program that runs as administrator can't be moved, as Windows refuses (OBS here, which has Windows' "Run this program as an administrator" flag); the owner leaves OBS as it is, and the README's known limitations name such programs. A move to a monitor with other scaling is untested (all three monitors at 150 %). (2026-12-06: tested with four monitors, two at 100 %: the other apps' menus open at the click (owner); X-Rite needed the setting in the 2026-12-06 entry.)
 - Rejected:
   - Sending the click with the mouse's point: only Explorer knows the program's callback message.
   - tray-anywhere running as administrator, or with `uiAccess`, to move elevated programs' menus: autostart would need a scheduled task, `uiAccess` needs a signed exe under Program Files (against the 2026-11-18 release decision), and an always-running program would hold admin rights for one menu.

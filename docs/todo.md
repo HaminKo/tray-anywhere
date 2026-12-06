@@ -1,17 +1,18 @@
 ## Where we are
-- Now: To do 23, step B (tray menus open at the grid, not on the main screen)
+- Now: To do 24 (right pictures when a program shows two icons)
 - Next: none (Bugs me is empty)
-- Updated: 2026-12-04
+- Updated: 2026-12-06
 
 ## To do
-Next number: 24. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
+Next number: 26. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
-- To do 23: Open tray menus at the grid, not on the main screen (medium; user 2026-12-03): docs/todo/23-menus-on-main-monitor.md
+- To do 24: Right pictures when a program shows two icons (small; user 2026-12-05): docs/todo/24-two-icons-one-program.md
 
 ### Bugs me
 
 ### Someday
+- To do 25: Leave other apps' menus alone after a grid click (small; user 2026-12-05): docs/todo/25-other-apps-menus-moved.md
 
 ## Later, only if the user asks
 

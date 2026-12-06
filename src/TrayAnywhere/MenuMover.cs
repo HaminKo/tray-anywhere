@@ -7,36 +7,53 @@ using System.Windows.Forms;
 
 namespace TrayAnywhere;
 
-// Moves Steam's tray menu to the click. Steam opens it at the mouse plus the monitor's
-// top-left corner times (scale - 1): at the mouse on the main monitor and on 100 %
-// monitors, but far off, even off-screen, on a scaled monitor that isn't at 0,0 (Steam's
-// own bug; docs/research/uia-tray.md "To do 7 step A"). After each forwarded click, two
-// WinEvent hooks tell the app when any window shows, hides or moves; when Steam's menu
-// opens soon after the click and far from it, the app moves it there. Steam moves its
-// menu itself while it opens and again just before it hides it; each of those moves is
-// corrected the same way.
-// Only Steam's menu: other programs' popups (notifications, say) look the same by their
-// window styles, and would be moved too (docs/decisions.md, 2026-11-16).
-internal sealed class SteamMenu : IDisposable
+// Moves a tray menu that opens far from the click in the grid to the click. Two causes,
+// both measured (docs/research/uia-tray.md "To do 7 step A" and "2026-12-03: right-click
+// menus on the main monitor"):
+// - Steam opens its menu at the mouse plus the monitor's top-left corner times
+//   (scale - 1): far off, even off-screen, on a scaled monitor that isn't at 0,0 (Steam's
+//   own bug).
+// - Windows' own menus, Qt programs (Battle.net, OBS) and Malwarebytes open theirs at the
+//   point Explorer sends with the click: the icon's place, which for a hidden icon is
+//   below the main monitor. Windows has no way to send another point.
+// After each forwarded click, two WinEvent hooks tell the app when any window shows,
+// hides or moves; when a menu of a known kind opens soon after the click and far from it,
+// the app moves it there. Steam and Malwarebytes move their window themselves after it
+// shows; each of those moves is corrected the same way.
+// Only known kinds: other programs' popups (notifications, say) look like menus by their
+// window styles, and would be moved too (docs/decisions.md, 2026-11-16 and 2026-12-04).
+// A program that runs as administrator (OBS here) can't be moved: Windows refuses.
+internal sealed class MenuMover : IDisposable
 {
     // Steam's menu, as measured: a window of class SDL_app titled "Menu", of the program
     // steamwebhelper (not steam.exe).
-    private const string MenuClass = "SDL_app";
-    private const string MenuTitle = "Menu";
+    private const string SteamClass = "SDL_app";
+    private const string SteamTitle = "Menu";
     private const string SteamHelper = "steamwebhelper";
-    // The GUI test's own window like Steam's menu (src/GuiTest/SteamLikeMenu.cs): the test
+    // The GUI test's own window like Steam's menu (src/GuiTest/TestWindow.cs): the test
     // can't make Steam open its menu.
     private const string GuiTest = "GuiTest";
-    // A menu this close to the click, in pixels, is where it belongs: Steam put it right,
-    // or the app just moved it there (its own move raises a "moved" event too, which must
-    // not move it again).
+    // Windows' own menus, of any program (Windows Security's, and Safely Remove Hardware's,
+    // which belongs to explorer). The class is used only by menus.
+    private const string WindowsMenuClass = "#32768";
+    // Qt's menus, of any program: "Qt", Qt's version without dots, "QWindowPopup", then
+    // options that differ (Qt6111QWindowPopupDropShadowSaveBits for OBS,
+    // Qt5151QWindowPopupSaveBits for Battle.net).
+    private const string QtStart = "Qt";
+    private const string QtPopup = "QWindowPopup";
+    // Malwarebytes' tray panel, not a menu but a WPF window, by its title and program.
+    private const string MalwarebytesTitle = "ModernTrayView";
+    private const string Malwarebytes = "Malwarebytes";
+    // A menu this close to the click, in pixels, is where it belongs: the program put it
+    // right, or the app just moved it there (its own move raises a "moved" event too,
+    // which must not move it again).
     private const int Near = 50;
     // How long after a click, in ms, a menu that opens counts as the click's; also how
-    // long the hooks stay after the last click while no such menu is open. Steam's menu
-    // showed 157 to 281 ms after a click (measured).
+    // long the hooks stay after the last click while no such menu is open. Menus showed
+    // 16 to 281 ms after a click (measured: Battle.net to Steam).
     private const long WatchTime = 1000;
 
-    private readonly string[] programs;
+    private readonly string[] steamPrograms;
     // In a field: Windows calls it through a pointer the garbage collector doesn't know
     // about, so without the field it could be collected while a hook still uses it.
     private readonly WinEventProc callback;
@@ -47,30 +64,35 @@ internal sealed class SteamMenu : IDisposable
     // Where the last click's menu belongs, and when that click was (Environment.TickCount64).
     private Point clickPoint;
     private long clickTime;
-    // Steam's menu window, once seen: Steam reuses one window for every menu.
+    // The menu the last click opened, once seen.
     private IntPtr menu;
-    // True while that menu is open and opened within WatchTime of a click in the grid: the
-    // app moves it. Not one opened later from Steam's real icon on the main taskbar, where
-    // Steam puts it right.
+    // True once a menu showed after the last click: only that first one is moved, so a
+    // submenu that opens next to its item stays there. Steam reuses one window for every
+    // menu, which shows again after each click.
+    private bool found;
+    // True while that menu is open: the app moves it. Not one opened later than WatchTime
+    // after a click in the grid, from the real icon on the main taskbar, say, where the
+    // program puts it right.
     private bool moving;
 
     // alsoGuiTest: for the GUI test's copy of the app, which also moves the test's own
     // window like Steam's menu.
-    public SteamMenu(bool alsoGuiTest)
+    public MenuMover(bool alsoGuiTest)
     {
-        programs = alsoGuiTest ? [SteamHelper, GuiTest] : [SteamHelper];
+        steamPrograms = alsoGuiTest ? [SteamHelper, GuiTest] : [SteamHelper];
         callback = OnWinEvent;
         timer.Tick += OnTick;
     }
 
     // Called just before a click goes to a tray icon: a menu it opens belongs at
     // clickPoint. Sets the hooks if they aren't set. Out of context: nothing runs inside
-    // Steam; Windows queues each event to this (the UI) thread, between its other messages.
-    // The hooks skip this program's own windows (the grid, the buttons).
+    // the other program; Windows queues each event to this (the UI) thread, between its
+    // other messages. The hooks skip this program's own windows (the grid, the buttons).
     public void Watch(Point clickPoint)
     {
         this.clickPoint = clickPoint;
         clickTime = Environment.TickCount64;
+        found = false;
         if (!timer.Enabled)
         {
             const uint flags = WinEventOutOfContext | WinEventSkipOwnProcess;
@@ -109,18 +131,24 @@ internal sealed class SteamMenu : IDisposable
 
     // A window showed, hid or moved. The hooks report this for every window of every
     // program, and also for parts of windows and the mouse pointer, so the cheap tests
-    // come first. Only a window that shows is checked by name; hiding and moving count
-    // only for the menu that showed.
+    // come first. Only a window that shows is checked by name, and only until the click's
+    // menu is found; hiding and moving count only for that menu. A menu that shows again
+    // later (from the real icon, say) hid first, so it isn't moved.
     private void OnWinEvent(IntPtr hook, uint eventType, IntPtr window, int objectId, int childId, uint thread, uint time)
     {
         if (objectId != ObjIdWindow || childId != ChildIdSelf)
         {
             return;
         }
-        if (eventType == EventObjectShow && IsSteamMenu(window))
+        if (eventType == EventObjectShow)
         {
+            if (found || Environment.TickCount64 - clickTime >= WatchTime || !IsMenu(window))
+            {
+                return;
+            }
+            found = true;
             menu = window;
-            moving = Environment.TickCount64 - clickTime < WatchTime;
+            moving = true;
         }
         else if (eventType == EventObjectHide && window == menu)
         {
@@ -136,10 +164,23 @@ internal sealed class SteamMenu : IDisposable
         }
     }
 
-    // Steam's menu by class and title, then by program: that lookup (a list of all
-    // programs) runs only for a window named like it.
-    private bool IsSteamMenu(IntPtr window) =>
-        ClassOf(window) == MenuClass && TitleOf(window) == MenuTitle && Array.IndexOf(programs, ProgramOf(window)) >= 0;
+    // A menu of a known kind: by class, then title, then program, cheapest first. The
+    // program's lookup (a list of all programs) runs only for a window named like one.
+    private bool IsMenu(IntPtr window)
+    {
+        var windowClass = ClassOf(window);
+        if (windowClass == WindowsMenuClass ||
+            (windowClass.StartsWith(QtStart, StringComparison.Ordinal) && windowClass.Contains(QtPopup, StringComparison.Ordinal)))
+        {
+            return true;
+        }
+        var title = TitleOf(window);
+        if (windowClass == SteamClass && title == SteamTitle)
+        {
+            return Array.IndexOf(steamPrograms, ProgramOf(window)) >= 0;
+        }
+        return title == MalwarebytesTitle && ProgramOf(window) == Malwarebytes;
+    }
 
     // Puts a corner of the menu at the click point, the menu up and to the right of it,
     // flipped left or down where there is no room; inside the free area of the click's
@@ -171,7 +212,8 @@ internal sealed class SteamMenu : IDisposable
     }
 
     // A window's class name and title. One longer than 63 characters comes back cut to
-    // 63, still longer than the menu's, so it can't match.
+    // 63: still longer than the names IsMenu compares whole, and Qt's class starts with
+    // what IsMenu looks for.
     private static string ClassOf(IntPtr window)
     {
         var name = new StringBuilder(64);

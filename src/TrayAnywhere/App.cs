@@ -43,8 +43,9 @@ internal sealed class App : ApplicationContext
     private GridForm? grid;
     // True while the grid waits for its tray read, so a second press doesn't open two.
     private bool opening;
-    // Moves Steam's tray menu to the click when Steam opens it far away.
-    private readonly SteamMenu steamMenu;
+    // Moves a tray menu to the click when its program opens it far away (Steam's, Windows'
+    // own, Qt programs', Malwarebytes' panel).
+    private readonly MenuMover menuMover;
     // Moves Windows' notification popups to the monitor the mouse is on.
     private readonly ToastMover toastMover = new();
     // Hides each button while a full-screen window is in front on its monitor. Checked as
@@ -53,13 +54,13 @@ internal sealed class App : ApplicationContext
     private readonly Timer fullScreenTimer = new() { Interval = 500 };
 
     // hotkey: made by Program, which says so first if another program has the keys. The
-    // app disposes hotkey and steamMenu.
-    public App(Settings settings, Autostart autostart, Hotkey hotkey, SteamMenu steamMenu)
+    // app disposes hotkey and menuMover.
+    public App(Settings settings, Autostart autostart, Hotkey hotkey, MenuMover menuMover)
     {
         this.settings = settings;
         this.autostart = autostart;
         this.hotkey = hotkey;
-        this.steamMenu = steamMenu;
+        this.menuMover = menuMover;
         // The monitor the mouse is on at the press, not when the read is done.
         hotkey.Pressed += () => OpenOrCloseGrid(Screen.FromPoint(Cursor.Position));
         refreshTimer.Tick += (_, _) => RefreshIfDue();
@@ -368,10 +369,10 @@ internal sealed class App : ApplicationContext
     // menuPoint: where a menu the click opens belongs.
     private async void ClickIcon(TrayItem item, MouseButtons button, Point menuPoint)
     {
-        // Before the click goes out: Steam's menu can show 51 ms after a click (measured,
-        // To do 7 step A), before the click call returns, and one already in its wrong
-        // place when the watch starts would bring no later event to move it.
-        steamMenu.Watch(menuPoint);
+        // Before the click goes out: a menu can show 16 ms after a click (Battle.net's,
+        // measured in To do 23 step A), before the click call returns, and one already in
+        // its wrong place when the watch starts would bring no later event to move it.
+        menuMover.Watch(menuPoint);
         try
         {
             await Task.Run(() =>
@@ -409,7 +410,7 @@ internal sealed class App : ApplicationContext
             refreshTimer.Dispose();
             fullScreenTimer.Dispose();
             hotkey.Dispose();
-            steamMenu.Dispose();
+            menuMover.Dispose();
             toastMover.Dispose();
         }
         base.Dispose(disposing);
