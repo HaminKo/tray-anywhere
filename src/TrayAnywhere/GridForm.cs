@@ -326,9 +326,11 @@ internal sealed class GridForm : Form
     }
 
     // Kept on its monitor while dragged: it is laid out for that monitor's scaling only.
+    // A right click on its background (also one on the gear, which Windows passes on)
+    // opens the menu on this monitor (AppMenu).
     protected override void WndProc(ref Message m)
     {
-        if (!TopWindow.KeepOnMonitor(ref m, area))
+        if (!TopWindow.KeepOnMonitor(ref m, area) && !AppMenu.OpenAtClick(this, m))
         {
             base.WndProc(ref m);
         }

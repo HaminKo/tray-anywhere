@@ -1,4 +1,5 @@
 using System;
+using System.Drawing;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -9,6 +10,9 @@ namespace TrayAnywhere;
 // disposes its menu when it closes. The settings are in the settings window (SettingsForm).
 internal static class AppMenu
 {
+    // What Windows sends a window after a right click, or the menu key or Shift+F10.
+    private const int WmContextMenu = 0x007B;
+
     // openSettings: what "Settings..." does. resetIconOrder: what "Reset icon order" does.
     public static ContextMenuStrip Create(Action openSettings, Action resetIconOrder)
     {
@@ -21,6 +25,64 @@ internal static class AppMenu
         menu.Items.Add("Exit tray-anywhere", null, (_, _) => Application.Exit());
         return menu;
     }
+
+    // For a window's WndProc: a right click, or the menu key, opens the window's menu
+    // (its ContextMenuStrip) and returns true. WinForms would open it to the right of the
+    // click even at a monitor's right edge, and then show it on the monitor beyond
+    // (docs/research/winforms-dpi.md); here it opens on the click's monitor, to the left
+    // or above when there is no room to the right or below, as Windows' own menus do.
+    // False for any other message, and for a click on the window's frame (the grid's title
+    // bar), which goes on to Windows for its own window menu.
+    public static bool OpenAtClick(Form window, Message m)
+    {
+        if (m.Msg != WmContextMenu || window.ContextMenuStrip is not { } menu)
+        {
+            return false;
+        }
+        Point click;
+        if (m.LParam == -1)
+        {
+            // The menu key or Shift+F10: in the window's middle, as WinForms opens it.
+            click = window.PointToScreen(new Point(window.ClientSize.Width / 2, window.ClientSize.Height / 2));
+        }
+        else
+        {
+            // The click on screen, in physical pixels: x in the low 16 bits and y in the
+            // high ones, each below 0 on a monitor left of or above the main one.
+            var point = m.LParam.ToInt64();
+            click = new Point((short)(point & 0xFFFF), (short)((point >> 16) & 0xFFFF));
+            if (!window.ClientRectangle.Contains(window.PointToClient(click)))
+            {
+                return false;
+            }
+        }
+        var area = Screen.FromPoint(click).WorkingArea;
+        // Opened towards where it fits by its size before it shows, so WinForms keeps it
+        // on this monitor...
+        var guess = Place(click, menu.GetPreferredSize(Size.Empty), area);
+        var left = guess.X < click.X;
+        var above = guess.Y < click.Y;
+        var direction = above
+            ? (left ? ToolStripDropDownDirection.AboveLeft : ToolStripDropDownDirection.AboveRight)
+            : (left ? ToolStripDropDownDirection.BelowLeft : ToolStripDropDownDirection.BelowRight);
+        menu.Show(window, window.PointToClient(click), direction);
+        // ...then placed again by its real size. That size is known only once it shows:
+        // before, it is a little off, and on a monitor with other scaling than the menu
+        // had, WinForms places it with its old size and then resizes it (measured: 52 px
+        // left of the click; docs/research/winforms-dpi.md).
+        var place = Place(click, menu.Size, area);
+        if (menu.Location != place)
+        {
+            menu.Location = place;
+        }
+        return true;
+    }
+
+    // A menu's top-left corner for a click: the menu right of and below the click where it
+    // fits in the monitor's free area, else left of or above it.
+    private static Point Place(Point click, Size size, Rectangle area) => new(
+        click.X + size.Width > area.Right ? click.X - size.Width : click.X,
+        click.Y + size.Height > area.Bottom ? click.Y - size.Height : click.Y);
 
     // Runs the action after the current click, once the UI thread is free again.
     private static void Later(Action action) => SynchronizationContext.Current?.Post(_ => action(), null);

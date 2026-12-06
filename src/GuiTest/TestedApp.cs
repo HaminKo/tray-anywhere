@@ -88,10 +88,13 @@ internal sealed class TestedApp : IDisposable
             new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button),
             new NotCondition(new PropertyCondition(AutomationElement.AutomationIdProperty, "Gear"))));
 
+    // The right-click menus the app has open: one at most.
+    public List<AppWindow> Menus() => TopWindows(new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Menu));
+
     // An item with this name in a right-click menu the app has open, or null.
     public AutomationElement? MenuItem(string name)
     {
-        foreach (var menu in TopWindows(new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Menu)))
+        foreach (var menu in Menus())
         {
             var item = menu.Element.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, name));
             if (item != null)

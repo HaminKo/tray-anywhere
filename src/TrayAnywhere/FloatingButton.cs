@@ -168,10 +168,15 @@ internal sealed class FloatingButton : Form
         }
     }
 
-    // Windows' accent color changed (Settings > Personalization > Colors): a button in that
-    // color takes the new one, and the arrow for it (the new background repaints it).
+    // A right click opens the menu on this button's monitor (AppMenu). Windows' accent
+    // color changed (Settings > Personalization > Colors): a button in that color takes
+    // the new one, and the arrow for it (the new background repaints it).
     protected override void WndProc(ref Message m)
     {
+        if (AppMenu.OpenAtClick(this, m))
+        {
+            return;
+        }
         base.WndProc(ref m);
         if (m.Msg == WmDwmColorizationColorChanged && look.Color == ButtonColor.Accent)
         {

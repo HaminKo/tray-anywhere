@@ -1,16 +1,15 @@
 ## Where we are
-- Now: To do 26 (the right-click menu opens on its own monitor)
-- Next: To do 27 (the floating buttons stay on top)
+- Now: To do 27 (the floating buttons stay on top)
+- Next: none (Bugs me is empty)
 - Updated: 2026-12-06
 
 ## To do
 Next number: 29. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
-- To do 26: The right-click menu opens on its own monitor (small; user 2026-12-06): docs/todo/26-menu-on-its-monitor.md
+- To do 27: The floating buttons stay on top (small; user 2026-12-06): docs/todo/27-buttons-stay-on-top.md
 
 ### Bugs me
-- To do 27: The floating buttons stay on top (small; user 2026-12-06): docs/todo/27-buttons-stay-on-top.md
 
 ### Someday
 - To do 25: Leave other apps' menus alone after a grid click (small; user 2026-12-05): docs/todo/25-other-apps-menus-moved.md

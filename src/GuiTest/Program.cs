@@ -259,20 +259,58 @@ internal static class Program
     }
 
     // Started again, the button is where it was dragged, Reset icon order in its
-    // right-click menu works, and Exit there ends the app. Before any grid opens: once
-    // the app has been in front and lost it, WinForms doesn't show a menu opened by a
-    // message, though a real right-click works (docs/research/gui-testing.md).
+    // right-click menu works, the menu opens at a click on its monitor's edge, and Exit
+    // there ends the app. Before any grid opens: once the app has been in front and lost
+    // it, WinForms doesn't show a menu opened by a message, though a real right-click
+    // works (docs/research/gui-testing.md).
     private static void AfterRestart(string settingsPath, List<Screen> monitors, Point draggedPlace)
     {
         using var app = new TestedApp(settingsPath);
         var buttons = CheckButtons(app, monitors, draggedPlace);
         HidesUnderFullScreen(buttons, monitors);
         ResetIconOrder(app, buttons[0], settingsPath);
-        buttons[0].RightClick();
+        if (monitors.Count > 1)
+        {
+            // Each button in its corner; Escape closes the menu, but the last one's stays
+            // open for Exit.
+            for (var i = 1; i < monitors.Count; i++)
+            {
+                var menu = MenuAtEdge(app, buttons[i], monitors[i]);
+                if (i < monitors.Count - 1)
+                {
+                    menu.PressEscape();
+                    WaitUntil("Escape closes the menu", () => app.Menus().Count == 0);
+                }
+            }
+        }
+        else
+        {
+            Skipped("the menu at a monitor's edge: needs a second secondary monitor, whose button is in its corner");
+            buttons[0].RightClick();
+        }
         var exit = WaitFor("the button's right-click menu opens, with Exit", () => app.MenuItem("Exit tray-anywhere"));
         AppWindow.Invoke(exit);
         WaitUntil("Exit ends the app", () => app.HasExited);
         Check(app.ExitCode == 0, "with exit code 0", $"exit code {app.ExitCode}");
+    }
+
+    // A right click at the right edge of a button in its corner, at its monitor's bottom
+    // right: no room for the menu to the right of the click or below it there, so it opens
+    // to the left and above, with its bottom-right corner at the click, all on that
+    // monitor, as Windows' own menus do. WinForms alone opened it to the right, on the
+    // monitor beyond if there is one, and on a monitor with other scaling than the main
+    // one away from the click (To do 26). Returns the menu, still open.
+    private static AppWindow MenuAtEdge(TestedApp app, AppWindow button, Screen monitor)
+    {
+        var b = button.Bounds;
+        var click = new Point(b.Right - 1, b.Y + b.Height / 2);
+        button.RightClickAt(click);
+        WaitUntil($"a right click at the right edge of the button in the corner of {Key(monitor)} opens the menu", () => app.Menus().Count == 1);
+        var menu = app.Menus()[0];
+        var bounds = menu.Bounds;
+        Check(bounds.Right == click.X && bounds.Bottom == click.Y && monitor.WorkingArea.Contains(bounds),
+            "left of and above the click, on that monitor", $"the menu at {bounds}, the click at {click}, the monitor's free area {monitor.WorkingArea}");
+        return menu;
     }
 
     // A full-screen window in front on the first secondary monitor, without the focus

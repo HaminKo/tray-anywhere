@@ -2,6 +2,15 @@
 
 Each entry: `## YYYY-MM-DD: decision`, then the reason, who decided, and what was rejected and why. Newest first.
 
+## 2026-12-06: The app places its right-click menu itself, at the click on that monitor
+- What: the buttons' and the grid's WndProc hand WM_CONTEXTMENU (a right click, the menu key, Shift+F10) to `AppMenu.OpenAtClick`. It opens the menu right of and below the click where it fits in that monitor's free area, else left of or above it, as Windows' own menus do; then places it again by its real size. The menu key opens it in the window's middle, as WinForms did; a right click on the grid's title bar still gives Windows' window menu. Built in To do 26.
+- Reason: WinForms opens a `ContextMenuStrip` to the right of the click and then keeps it inside the monitor that holds most of it, so at a monitor's right edge it showed on the monitor beyond. Its size before it shows is off, by 52 px on a monitor with other scaling than the menu had (measured: docs/research/winforms-dpi.md), hence the second placing.
+- Decided by: the owner (Claude's suggestions: left of the mouse, the grid's menu too, above near the bottom), To do 26.
+- Rejected:
+  - Leaving the menu key to WinForms: in a button at the edge it spills onto the next monitor the same way.
+  - Scaling the size before it shows by the monitors' dpi ratio: the measured sizes don't scale by that ratio (229 px at 150 %, 177 px at 100 %).
+  - Moving it only in the `Opened` event after WinForms' own placing: by then it may have gone to the next monitor and taken that monitor's scaling.
+
 ## 2026-12-06: An icon whose name points back to an earlier entry takes it by name, without ending the gap
 - What: in `IconOwners.MatchInOrder`, an icon whose name points to no entry after the last match looks back at every entry before it, taken or skipped, nearest first, and takes the first one its name points to (`(name)`). It doesn't move the search on and doesn't end the gap of waiting icons: the icons around it pair in order as one gap. Built in To do 24.
 - Reason: two copies of a program (two VLC windows, two Borderless Gaming) share one entry in Windows' list, which the first copy's icon takes. The second copy's icon then waited for the order pairing and, with a program without an icon in its gap, took the wrong program's picture and pushed the next icon onto another (measured: docs/research/uia-tray.md "2026-12-05"). It has no entry of its own, so it says nothing about Windows' order. Every earlier entry, not only the one just before: a new icon goes first in the overflow (To do 14), so two copies' icons needn't sit side by side.

@@ -68,6 +68,12 @@ internal sealed class AppWindow
     // WinForms opens the window's menu in its middle wherever the mouse is.
     public void RightClick() => PostMessage(Handle, WmContextMenu, Handle, new IntPtr(-1));
 
+    // What Windows sends after a right click at this point on screen (inside the window):
+    // the point itself, x in the low 16 bits and y in the high ones, either below 0 on a
+    // monitor left of or above the main one.
+    public void RightClickAt(Point screen) =>
+        PostMessage(Handle, WmContextMenu, Handle, new IntPtr((screen.Y << 16) | (screen.X & 0xFFFF)));
+
     public void PressEscape() => PressKey(VkEscape);
 
     // A key pressed and let go, as the window gets it. Ctrl, Alt, Shift and Win can't be
