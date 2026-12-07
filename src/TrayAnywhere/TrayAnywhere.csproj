@@ -7,7 +7,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <!-- Shown in the exe's Properties > Details; the release zip and tag carry it too
          (docs/releasing.md). -->
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Tray\Tray.csproj" />
