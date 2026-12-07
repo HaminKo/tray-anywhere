@@ -24,6 +24,7 @@ internal static class Win32
     public const int VkEscape = 0x1B;
     public const int VkLeft = 0x25;
     public const int VkRight = 0x27;
+    public const int VkDown = 0x28;
     public const int VkA = 0x41;
     public const int VkF9 = 0x78;
     // With WM_SYSCOMMAND: what a click on a window's X sends.

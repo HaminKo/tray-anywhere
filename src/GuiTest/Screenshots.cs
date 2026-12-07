@@ -12,9 +12,9 @@ using static GuiTest.Win32;
 namespace GuiTest;
 
 // The screenshots (dotnet run --project src/GuiTest -- screenshots): on each secondary
-// monitor the settings window, and the grid with its floating button as a click on the
-// button shows it, one PNG each per monitor in the test's temp folder, for Claude to look
-// at after a change to the look. Like the test, it works the app through messages, not
+// monitor the right-click menu by its floating button, the settings window, and the grid
+// with its button as a click on the button shows it, one PNG each per monitor in the
+// test's temp folder, for Claude to look at after a change to the look. Like the test, it works the app through messages, not
 // the real mouse.
 internal static class Screenshots
 {
@@ -59,8 +59,8 @@ internal static class Screenshots
         }
     }
 
-    // The settings window as "Settings..." in the menu of this monitor's button opens it,
-    // in a copy of the app of its own: once the window has shown, the app opens no more
+    // The right-click menu of this monitor's button, and the settings window as the menu's
+    // "Settings..." opens it, in a copy of the app of its own: once the window has shown, the app opens no more
     // menus from the test's messages (see Program.SettingsWindow). It isn't always on top,
     // so the picture is taken while it is in front, as it comes after the menu.
     private static void TakeSettings(string folder, string settingsPath, Screen monitor)
@@ -70,6 +70,12 @@ internal static class Screenshots
         var button = WaitFor($"the floating button on {name}", () => app.Buttons().Find(b => Program.IsOn(b, monitor)));
         button.RightClick();
         var item = WaitFor("its right-click menu opens, with Settings...", () => app.MenuItem("Settings..."));
+        // First a picture of the menu by its button, its first item picked with the Down
+        // key, so the highlight shows too; after the fade-in.
+        var menu = app.Menus()[0];
+        menu.PressKey(VkDown);
+        Thread.Sleep(500);
+        TakeOne(Path.Combine(folder, $"menu-{name}.png"), menu, button);
         AppWindow.Invoke(item);
         var window = WaitFor("a click on it opens the settings window there", () => app.SettingsWindow() is AppWindow open && Program.IsOn(open, monitor) ? open : null);
         // As for the grid: the fade-in, and the title bar drawn inactive.

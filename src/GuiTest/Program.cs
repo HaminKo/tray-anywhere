@@ -289,6 +289,8 @@ internal static class Program
         {
             Skipped("the menu at a monitor's edge: needs a second secondary monitor, whose button is in its corner");
             buttons[0].RightClick();
+            WaitUntil("a right click on the button opens the menu", () => app.Menus().Count == 1);
+            CheckDark(app.Menus()[0]);
         }
         var exit = WaitFor("the button's right-click menu opens, with Exit", () => app.MenuItem("Exit tray-anywhere"));
         AppWindow.Invoke(exit);
@@ -312,7 +314,16 @@ internal static class Program
         var bounds = menu.Bounds;
         Check(bounds.Right == click.X && bounds.Bottom == click.Y && monitor.WorkingArea.Contains(bounds),
             "left of and above the click, on that monitor", $"the menu at {bounds}, the click at {click}, the monitor's free area {monitor.WorkingArea}");
+        CheckDark(menu);
         return menu;
+    }
+
+    // The app's menu in Windows 11's dark look (To do 29): a pixel in the room above its
+    // first row, which no highlight, line or text reaches.
+    private static void CheckDark(AppWindow menu)
+    {
+        var color = menu.ColorAt(new Point(menu.Bounds.Width / 2, 3));
+        Check(color is { R: 0x2C, G: 0x2C, B: 0x2C }, "dark, as Windows 11's dark menus", $"color {color?.ToString() ?? "unknown"} above its first row");
     }
 
     // A full-screen window in front on the first secondary monitor, without the focus

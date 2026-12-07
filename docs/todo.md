@@ -1,7 +1,7 @@
 ## Where we are
 - Now: no to-do open
-- Next: To do 29 (the right-click menu in OmniTab's Windows 11 look)
-- Updated: 2026-12-06
+- Next: none (Bugs me is empty)
+- Updated: 2026-12-07
 
 ## To do
 Next number: 30. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
@@ -9,7 +9,6 @@ Next number: 30. Numbers are permanent: never renumber or reuse one; to move a t
 ### Now
 
 ### Bugs me
-- To do 29: The right-click menu in OmniTab's Windows 11 look (medium; user 2026-12-06): docs/todo/29-menu-look.md
 
 ### Someday
 
