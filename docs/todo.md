@@ -4,13 +4,14 @@
 - Updated: 2026-12-07
 
 ## To do
-Next number: 30. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
+Next number: 31. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
 
 ### Bugs me
 
 ### Someday
+- To do 30: Change the sound output device from the grid (medium; user 2026-12-06): docs/todo/30-output-device.md
 
 ## Later, only if the user asks
 
