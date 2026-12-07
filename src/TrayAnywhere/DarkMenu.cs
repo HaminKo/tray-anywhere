@@ -28,17 +28,30 @@ internal sealed class DarkMenu : ContextMenuStrip
     private const TextFormatFlags TextFlags =
         TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter;
 
+    // Segoe Fluent Icons' check mark, as Windows 11's menus tick an item.
+    private const string TickSymbol = "\uE73E";
+    private const string SymbolFont = "Segoe Fluent Icons";
+
     // Sizes in units.
     private const int RowHeight = 33;
     private const int LineHeight = 9;
     // Left of each text, and right of the longest one.
     private const int TextMargin = 16;
+    // In a menu with ticks: the tick's box from the left edge, its size, the symbol's
+    // height in it, and where every text starts, so the texts line up ticked or not.
+    private const int TickLeft = 12;
+    private const int TickSize = 16;
+    private const int TickHeight = 12;
+    private const int TickedTextMargin = 40;
     // Above the first row and below the last.
     private const int EdgeRoom = 4;
     // The highlight: in from the menu's sides, in from the next row, its corners' radius.
     private const int HighlightSide = 4;
     private const int HighlightGap = 1;
     private const int HighlightRadius = 4;
+
+    // True once the menu has a row that can be ticked (AddChoice).
+    private bool hasTicks;
 
     public DarkMenu()
     {
@@ -51,6 +64,14 @@ internal sealed class DarkMenu : ContextMenuStrip
     // An item that runs the action when clicked.
     public void AddItem(string text, Action click) => Items.Add(new Row(text, click));
 
+    // One of a list of choices, with a tick if it is the current one; every text in the
+    // menu then moves right to leave room for the tick.
+    public void AddChoice(string text, bool ticked, Action click)
+    {
+        Items.Add(new Row(text, click) { Checked = ticked });
+        hasTicks = true;
+    }
+
     // A thin line between two groups of items.
     public void AddLine() => Items.Add(new Line());
 
@@ -61,8 +82,11 @@ internal sealed class DarkMenu : ContextMenuStrip
             .Select(row => TextRenderer.MeasureText(row.Text, Font, Size.Empty, TextFlags).Width)
             .DefaultIfEmpty(0)
             .Max();
-        return new Size(widest + 2 * Px(this, TextMargin), base.GetPreferredSize(proposedSize).Height);
+        return new Size(TextLeft(this) + widest + Px(this, TextMargin), base.GetPreferredSize(proposedSize).Height);
     }
+
+    // Where the texts start, in the menu's pixels.
+    private static int TextLeft(ToolStrip menu) => Px(menu, menu is DarkMenu { hasTicks: true } ? TickedTextMargin : TextMargin);
 
     // The room above the first row and below the last. WinForms asks again when the menu
     // shows at another scaling; a Padding set from outside it would replace by its own.
@@ -145,15 +169,26 @@ internal sealed class DarkMenu : ContextMenuStrip
             e.Graphics.FillRectangle(brush, -e.Item.Bounds.X, (e.Item.Height - thickness) / 2, menu.Width, thickness);
         }
 
+        // The text, and a ticked choice's tick left of it. WinForms draws no tick itself
+        // here: this renderer has none, and the menu no column for one.
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
             if (e.ToolStrip is not { } menu)
             {
                 return;
             }
-            var left = Px(menu, TextMargin) - e.Item.Bounds.X;
+            var left = TextLeft(menu) - e.Item.Bounds.X;
             var place = new Rectangle(left, 0, e.Item.Width - left, e.Item.Height);
             TextRenderer.DrawText(e.Graphics, e.Text, e.TextFont, place, TextColor, TextFlags);
+            if (e.Item is ToolStripMenuItem { Checked: true })
+            {
+                var size = Px(menu, TickSize);
+                var tick = new Rectangle(Px(menu, TickLeft) - e.Item.Bounds.X, (e.Item.Height - size) / 2, size, size);
+                // In pixels at the menu's scaling: WinForms resizes only the menu's own font.
+                using var font = new Font(SymbolFont, Px(menu, TickHeight), GraphicsUnit.Pixel);
+                TextRenderer.DrawText(e.Graphics, TickSymbol, font, tick, TextColor,
+                    TextFormatFlags.NoPadding | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            }
         }
     }
 

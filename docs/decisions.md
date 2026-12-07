@@ -2,6 +2,20 @@
 
 Each entry: `## YYYY-MM-DD: decision`, then the reason, who decided, and what was rejected and why. Newest first.
 
+## 2026-12-07: The output device is picked from a menu at the volume row's arrow, set through Windows' undocumented IPolicyConfig
+- What: a `>` button at the right end of the volume row (as next to Windows 11's Quick Settings slider) opens a dark menu of Windows' enabled, plugged-in output devices, by Windows' names, sorted by name, the default one ticked; a click on one makes it Windows' default for all three roles (eConsole, eMultimedia, eCommunications: calls in Teams or Discord move too), each role skipped when it already is, and the default is read back after. If it isn't the picked device then, a tooltip at the arrow says "Windows didn't switch to ..." for 3 s and nothing else changes. The arrow's tooltip names the device that plays now, read when the mouse comes onto it; greyed without a device. The menu opens at the arrow's top-right corner by the right-click menu's rule (usually up and to the left, over the grid). To do 30.
+- How: listing in Volume.cs (documented Core Audio: `EnumAudioEndpoints`, `PKEY_Device_FriendlyName`); switching alone in OutputSwitch.cs (`CPolicyConfigClient`/`IPolicyConfig`, GUIDs and method order from EarTrumpet and SoundSwitch, which agree; docs/research/volume.md). DarkMenu gets `AddChoice`: a tick (Segoe Fluent Icons' check mark) and a tick column only in a menu with choices, so the right-click menu keeps To do 29's look without one. `AppMenu.Open` places a menu at any point; `OpenAtClick` uses it.
+- Reason: the owner, 2026-12-06: "let me change which audio I'm using from the tray app". Windows' own pickers open on the main monitor. This reverses To do 28's "picking the output device: much more code" (2026-12-06 below).
+- The risk accepted: Microsoft may change the undocumented interface in an update. Then only the switch fails, with the note; the list, the slider and the rest work. It was there on build 26300 (2026-12-07).
+- The GUI test never switches to another device (it would move the owner's sound): it checks the menu (place, look, names, tick) and clicks the ticked device only while it is the default for all three roles, so nothing changes. A real switch is in the owner's test checklist.
+- Decided by: the owner ("go with your suggestions"; Claude's suggestions), To do 30 planning.
+- Rejected:
+  - Windows' own pickers: Quick Settings' output page most likely opens at the main monitor's taskbar (not checked), Win+Ctrl+V would be simulated keys, the Settings app opens where it was last.
+  - The devices as rows in the grid: the grid grows and changes height as devices come and go.
+  - A second line under the slider with the current device's name, the whole line opening the menu: shows the device without hovering, but the grid grows by a row; the arrow keeps Windows' layout. It narrows the slider (at 100 %: from about 173 to 137 px at 6 columns, the owner's usual; 93 to 57 px at 4; estimated).
+  - Leaving out Steam's two virtual devices (Steam Streaming Speakers and Microphone): Windows lists them as outputs; no filtering in the app.
+  - Only eMultimedia, as EarTrumpet's flyout does: calls would stay on the old device.
+
 ## 2026-12-06: The right-click menu in Windows 11's dark look: WinForms' menu restyled (DarkMenu), no WPF
 - What: the menu of the floating buttons and the grid (AppMenu) looks like OmniTab's tray menu: dark always (#2C2C2C, white text), rounded corners and a thin border drawn by Windows (DWM), a rounded highlight, a line above "Exit tray-anywhere", Segoe UI at 14 px and rows 33 px tall at 100 %, no tick column. Only the menu; the settings window keeps its look. To do 29.
 - How: src/TrayAnywhere/DarkMenu.cs, a `ContextMenuStrip` with a renderer of its own, and its width, row heights and edge room set in units at the menu's scaling, because WinForms' own menu spacing stays the same pixels on every monitor (docs/research/app-menu.md). AppMenu.OpenAtClick still places it.
@@ -23,7 +37,7 @@ Each entry: `## YYYY-MM-DD: decision`, then the reason, who decided, and what wa
   - A Core Audio callback (`IAudioEndpointVolumeCallback`) instead of the 0.5 s re-read: it calls back on another thread and needs more COM code.
   - The row on the first line, left of the gear: at 4 columns about 85 px would be left for the button, the slider and the number at 100 % (estimated).
   - The mouse wheel over a floating button: easy to scroll by mistake; a new to-do if the slider turns out too slow.
-  - A volume mixer per program, and picking the output device: much more code; Windows' Quick Settings has both.
+  - A volume mixer per program, and picking the output device: much more code; Windows' Quick Settings has both. (Picking the output device: reversed 2026-12-07, To do 30, at the owner's request.)
 
 ## 2026-12-06: A menu that opens at the mouse, away from the click, is left where it is
 - What: when the first menu of a known kind shows within 1 s of a grid click (2026-12-04), the mover leaves it alone if it is within 50 px of the mouse but neither within 50 px of the click point nor of where the mouse was at the click; it still counts as the click's first menu, so no later one is moved for that click. Built in To do 25.
@@ -106,7 +120,7 @@ Each entry: `## YYYY-MM-DD: decision`, then the reason, who decided, and what wa
 - Reason: the screenshot mode already copies only the two windows, so nothing else from the screen shows, and every run gives the same layout. DISPLAY5 is at 150 %, so the picture is sharp; with one monitor named, the button has its default look (Dark, Small). The README rule asks for a picture after "what it does".
 - Decided by: the owner ("go with your suggestions"; Claude's suggestions). The owner saw the icons it shows (common apps, nothing naming the owner) and agreed to show them.
 - Rejected: DISPLAY6 (100 %: smaller and softer on GitHub); a picture with only a few icons (closing the owner's apps for it; the real tray shows what the app is for); the settings window too (the item asks for the grid). Left: Windows Security's icon shows a yellow warning badge (not the antivirus, which reads as on and up to date; measured); a retake once the owner clears it.
-- Retaken 2026-12-06 (To do 28, the volume row): DISPLAY5 no longer exists, so `screenshots DISPLAY1`, the secondary monitor at 150 % now (docs/local.md); 397 x 560 px, 28 KB, no text chunks (measured). Retake on whichever secondary monitor is at 150 %.
+- Retaken 2026-12-06 (To do 28, the volume row): DISPLAY5 no longer exists, so `screenshots DISPLAY1`, the secondary monitor at 150 % now (docs/local.md); 397 x 560 px, 28 KB, no text chunks (measured). Retake on whichever secondary monitor is at 150 %. Retaken 2026-12-07 (To do 30, the row's `>` arrow): `screenshots` on all, `grid-DISPLAY1.png` copied; 397 x 560 px, 29 KB (measured).
 
 ## 2026-11-22: The README isn't trimmed; docs/guide.md starts with the details it leaves out
 - Partly replaced 2026-11-23: How to use became a short list, its text moved to docs/guide.md (above).

@@ -59,6 +59,15 @@ internal static class AppMenu
                 return false;
             }
         }
+        Open(menu, window, click);
+        return true;
+    }
+
+    // Opens a menu with a corner at this point on screen, as a right click there would:
+    // right of and below it where it fits on the point's monitor, else left of or above
+    // it. owner: the control the menu belongs to, under the point.
+    public static void Open(ContextMenuStrip menu, Control owner, Point click)
+    {
         var area = Screen.FromPoint(click).WorkingArea;
         // Opened towards where it fits by its size before it shows, so WinForms keeps it
         // on this monitor...
@@ -68,7 +77,7 @@ internal static class AppMenu
         var direction = above
             ? (left ? ToolStripDropDownDirection.AboveLeft : ToolStripDropDownDirection.AboveRight)
             : (left ? ToolStripDropDownDirection.BelowLeft : ToolStripDropDownDirection.BelowRight);
-        menu.Show(window, window.PointToClient(click), direction);
+        menu.Show(owner, owner.PointToClient(click), direction);
         // ...then placed again by its real size. That size is known only once it shows:
         // before, it is a little off, and on a monitor with other scaling than the menu
         // had, WinForms places it with its old size and then resizes it (measured: 52 px
@@ -78,7 +87,6 @@ internal static class AppMenu
         {
             menu.Location = place;
         }
-        return true;
     }
 
     // A menu's top-left corner for a click: the menu right of and below the click where it
@@ -88,5 +96,5 @@ internal static class AppMenu
         click.Y + size.Height > area.Bottom ? click.Y - size.Height : click.Y);
 
     // Runs the action after the current click, once the UI thread is free again.
-    private static void Later(Action action) => SynchronizationContext.Current?.Post(_ => action(), null);
+    public static void Later(Action action) => SynchronizationContext.Current?.Post(_ => action(), null);
 }

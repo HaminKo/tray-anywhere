@@ -12,8 +12,9 @@ using static GuiTest.Win32;
 namespace GuiTest;
 
 // The screenshots (dotnet run --project src/GuiTest -- screenshots): on each secondary
-// monitor the right-click menu by its floating button, the settings window, and the grid
-// with its button as a click on the button shows it, one PNG each per monitor in the
+// monitor the right-click menu by its floating button, the settings window, the grid
+// with its button as a click on the button shows it, and the output devices' menu by the
+// grid's arrow, one PNG each per monitor in the
 // test's temp folder, for Claude to look at after a change to the look. Like the test, it works the app through messages, not
 // the real mouse.
 internal static class Screenshots
@@ -56,6 +57,21 @@ internal static class Screenshots
             SendMessage(grid.Handle, WmNcActivate, IntPtr.Zero, IntPtr.Zero);
             Thread.Sleep(200);
             TakeOne(Path.Combine(folder, $"grid-{name}.png"), grid, button);
+            if (SoundLevel.Outputs() == null)
+            {
+                // The arrow is greyed then (code review).
+                Skipped($"outputs-{name}.png: Windows has no output device");
+                continue;
+            }
+            // The output devices' over the grid, its first device picked with the Down
+            // key, so the highlight shows beside the tick; after the fade-in.
+            new AppWindow(WaitFor("the grid's sound output arrow", () => grid.ControlWithId("Outputs"))).Click();
+            var menu = new AppWindow(WaitFor("a click on it opens the output devices' menu", () => Program.GridMenu(grid)));
+            menu.PressKey(VkDown);
+            Thread.Sleep(500);
+            TakeOne(Path.Combine(folder, $"outputs-{name}.png"), menu, grid);
+            menu.PressEscape();
+            WaitUntil("Escape closes it", () => !menu.IsOpen);
         }
     }
 

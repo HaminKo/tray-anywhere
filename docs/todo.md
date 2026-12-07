@@ -11,7 +11,6 @@ Next number: 31. Numbers are permanent: never renumber or reuse one; to move a t
 ### Bugs me
 
 ### Someday
-- To do 30: Change the sound output device from the grid (medium; user 2026-12-06): docs/todo/30-output-device.md
 
 ## Later, only if the user asks
 

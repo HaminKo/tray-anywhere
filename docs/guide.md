@@ -16,6 +16,8 @@ The row at the bottom of the popup shows Windows' volume: that of the sound devi
 
 A change made elsewhere, with the keyboard's volume keys or in Windows, shows in the popup within about half a second. After a switch to headphones or another device, the slider changes that one. With no sound device plugged in and turned on, the row says "No sound device".
 
+To pick the sound device, click the arrow (`>`) at the right end of the row. A menu lists the devices Windows can play on now (turned on and plugged in), with Windows' names, the current one ticked. Click one and the sound moves there, calls in apps like Teams or Discord too; the slider then shows that device's volume. Point at the arrow to see which device plays now. Picking a device uses a part of Windows that Microsoft doesn't document: if a Windows update breaks it, a note at the arrow says Windows didn't switch, and the sound stays where it was.
+
 ## Using the popup with the keyboard
 In the popup, Tab and the arrow keys move between icons, Enter clicks the icon, and the menu key (or Shift+F10) right-clicks it.
 

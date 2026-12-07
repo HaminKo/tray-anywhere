@@ -166,6 +166,7 @@ internal static class Program
         var (grid, draggedIcon) = TestIconInGrid(app, buttons[0], monitors[0]);
         var draggedPlace = DragGrid(grid, buttons[0], monitors[0], settingsPath);
         VolumeInGrid(grid);
+        OutputsInGrid(grid, monitors[0]);
         CloseGrid(app, grid, buttons[0], monitors[0]);
         GearOpensSettings(app, buttons[0], monitors[0]);
         return (draggedPlace, draggedIcon);
@@ -319,11 +320,13 @@ internal static class Program
     }
 
     // The app's menu in Windows 11's dark look (To do 29): a pixel in the room above its
-    // first row, which no highlight, line or text reaches.
+    // first row, which no highlight, line or text reaches. Waited for: read the moment the
+    // menu shows, before its first paint, Windows gave black (measured once, To do 30).
     private static void CheckDark(AppWindow menu)
     {
-        var color = menu.ColorAt(new Point(menu.Bounds.Width / 2, 3));
-        Check(color is { R: 0x2C, G: 0x2C, B: 0x2C }, "dark, as Windows 11's dark menus", $"color {color?.ToString() ?? "unknown"} above its first row");
+        Color? color = null;
+        WaitUntil("dark, as Windows 11's dark menus", () => (color = menu.ColorAt(new Point(menu.Bounds.Width / 2, 3))) is { R: 0x2C, G: 0x2C, B: 0x2C },
+            seconds: 2, found: () => $"color {color?.ToString() ?? "unknown"} above its first row");
     }
 
     // A full-screen window in front on the first secondary monitor, without the focus
@@ -1247,6 +1250,59 @@ internal static class Program
             SoundLevel.SetLevel(start.Level);
         }
     }
+
+    // The arrow at the volume row's right end (To do 30): a click opens a dark menu with a
+    // corner at the arrow's top-right corner, on the grid's monitor, that lists Windows'
+    // enabled, plugged-in output devices by name with the default one ticked. Then a click
+    // on the ticked one, which is already the default for every role, so nothing changes;
+    // the test never picks another device, which would move the user's sound. While the
+    // default differs between roles that click would change one, so the menu is closed with
+    // Escape instead. Skipped without an output device.
+    private static void OutputsInGrid(AppWindow grid, Screen monitor)
+    {
+        var row = new AppWindow(WaitFor("the volume row", () => grid.ControlWithId("VolumeRow")));
+        var arrow = new AppWindow(WaitFor("it has an arrow for the sound output", () => row.ControlWithId("Outputs")));
+        var a = arrow.Bounds;
+        var r = row.Bounds;
+        Check(a.Right == r.Right && a.Top == r.Top, "at the row's right end", $"the arrow at {a}, the row at {r}");
+        if (SoundLevel.Outputs() is not { } outputs)
+        {
+            Skipped("the output devices' menu: Windows has no output device");
+            return;
+        }
+        arrow.Click();
+        var menu = new AppWindow(WaitFor("a click on it opens a menu", () => GridMenu(grid)));
+        var m = menu.Bounds;
+        Check((m.Right == a.Right || m.Left == a.Right) && (m.Bottom == a.Top || m.Top == a.Top) && monitor.WorkingArea.Contains(m),
+            "with a corner at the arrow's top-right corner, on the grid's monitor", $"the menu at {m}, the arrow at {a}");
+        CheckDark(menu);
+        var items = menu.Element.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.MenuItem))
+            .Cast<AutomationElement>().ToList();
+        var names = items.Select(item => item.Current.Name).ToList();
+        var expected = outputs.Names.Order(StringComparer.CurrentCultureIgnoreCase).ToList();
+        Check(names.SequenceEqual(expected), $"it lists Windows' {expected.Count} output devices by name", string.Join(", ", names));
+        var ticked = items.Where(AppWindow.HasTick).Select(item => item.Current.Name).ToList();
+        Check(ticked.SequenceEqual([outputs.Default]), $"the default one, {outputs.Default}, ticked", $"ticked: {string.Join(", ", ticked)}");
+        var roles = SoundLevel.DefaultIds();
+        if (roles.Distinct().Count() == 1)
+        {
+            AppWindow.Invoke(items.First(AppWindow.HasTick));
+            WaitUntil("a click on it closes the menu", () => !menu.IsOpen);
+            Check(SoundLevel.DefaultIds().SequenceEqual(roles), "and leaves the default device as it was, for every role", "it changed");
+        }
+        else
+        {
+            Skipped("a click on the ticked device: Windows' default differs between roles, and the click would change that");
+            menu.PressEscape();
+            WaitUntil("Escape closes the menu", () => !menu.IsOpen);
+        }
+    }
+
+    // A menu the grid's controls have open (the output devices'), or null. In UI Automation
+    // it is a child of the grid, not a window of its own as the right-click menu is
+    // (measured): WinForms puts it under the form of the control it opened from.
+    internal static AutomationElement? GridMenu(AppWindow grid) =>
+        grid.Element.FindFirst(TreeScope.Children, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Menu));
 
     // Windows' level from 0 to 100, or null without an output device.
     private static int? WindowsLevel() => SoundLevel.Read() is { } now ? SoundLevel.Percent(now.Level) : null;

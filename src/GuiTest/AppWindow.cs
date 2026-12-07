@@ -152,6 +152,12 @@ internal sealed class AppWindow
     public static bool IsTicked(AutomationElement element) =>
         ((TogglePattern)element.GetCurrentPattern(TogglePattern.Pattern)).Current.ToggleState == ToggleState.On;
 
+    // True when a menu item the app ticks itself (not CheckOnClick: the output devices')
+    // is ticked. WinForms gives such an item UI Automation's Toggle only while it is
+    // ticked (measured).
+    public static bool HasTick(AutomationElement item) =>
+        item.TryGetCurrentPattern(TogglePattern.Pattern, out var toggle) && ((TogglePattern)toggle).Current.ToggleState == ToggleState.On;
+
     // UI Automation's Toggle on a checkbox: WinForms runs its click, as for Space or a click.
     public static void Toggle(AutomationElement element) =>
         ((TogglePattern)element.GetCurrentPattern(TogglePattern.Pattern)).Toggle();

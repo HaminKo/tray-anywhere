@@ -5,6 +5,7 @@ All notable changes to tray-anywhere. The format follows [Keep a Changelog](http
 
 ### Added
 - A volume row at the bottom of the popup: a slider for Windows' volume, a speaker button that mutes and unmutes, and the level. It follows changes made elsewhere, such as the keyboard's volume keys.
+- Pick the sound device from the popup: the arrow at the right end of the volume row lists the devices Windows can play on, the current one ticked.
 
 ### Changed
 - The right-click menu of the floating button and of the popup has Windows 11's dark look: rounded corners, a rounded highlight and larger rows.
