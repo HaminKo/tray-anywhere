@@ -11,6 +11,11 @@ Drag an icon to another place within its section to change the popup's order; it
 
 While it is open it keeps up with icons that come, go or change. Drag its title bar to move it; it opens there next time.
 
+## Volume
+The row at the bottom of the popup shows Windows' volume: that of the sound device Windows plays on now, the same one Windows' own volume slider changes. Drag the slider, or click it and use the arrow keys (1 at a time) or Page Up and Page Down (10). The mouse wheel over it works too. Click the speaker to mute or unmute; moving the slider also unmutes, as the keyboard's volume keys do.
+
+A change made elsewhere, with the keyboard's volume keys or in Windows, shows in the popup within about half a second. After a switch to headphones or another device, the slider changes that one. With no sound device plugged in and turned on, the row says "No sound device".
+
 ## Using the popup with the keyboard
 In the popup, Tab and the arrow keys move between icons, Enter clicks the icon, and the menu key (or Shift+F10) right-clicks it.
 

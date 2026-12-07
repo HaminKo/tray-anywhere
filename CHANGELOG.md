@@ -3,6 +3,9 @@ All notable changes to tray-anywhere. The format follows [Keep a Changelog](http
 
 ## Unreleased
 
+### Added
+- A volume row at the bottom of the popup: a slider for Windows' volume, a speaker button that mutes and unmutes, and the level. It follows changes made elsewhere, such as the keyboard's volume keys.
+
 ### Fixed
 - Right-click menus that opened on the main monitor now open at the popup: Windows' own (Windows Security, Safely Remove Hardware), those of apps built with Qt (Battle.net, OBS) and Malwarebytes' window. Not for an app that runs as administrator.
 - When two copies of an app each show a tray icon (two VLC windows), the second one's tile no longer shows another app's picture, and the tiles after it keep theirs.

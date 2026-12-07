@@ -13,8 +13,9 @@ namespace TrayAnywhere;
 // arrow), with each icon's tooltip text on hover. It stays on top until its X, Escape,
 // the hotkey, its floating button or its settings gear closes it, and can be dragged by
 // its title bar within its monitor (owner's choice). Its tiles can be dragged into another
-// order within their section; App saves that order and sorts each read by it. A new grid
-// is made each time it opens, laid out at the scale of the monitor it opens on.
+// order within their section; App saves that order and sorts each read by it. Under the
+// icons, a volume row (VolumeRow). A new grid is made each time it opens, laid out at the
+// scale of the monitor it opens on.
 internal sealed class GridForm : Form
 {
     // Sizes at 100 % scaling, in pixels. The icon is the tray's own size; the tile is the
@@ -51,6 +52,9 @@ internal sealed class GridForm : Form
     // At the right end of the first line, just under the title bar's X. Windows draws that
     // title bar, so the gear can't go beside the X (To do 19).
     private readonly Button gear;
+    // At the bottom: the speaker, the volume slider and the level. Made once, like the gear,
+    // and only placed at each layout, so a refresh can't drop the slider in mid-drag.
+    private readonly VolumeRow volume;
     // ShowAlways: also while another window has the focus; the grid stays open then.
     private readonly ToolTip toolTip = new() { ShowAlways = true };
     // The grid's monitor without its taskbar, in physical pixels; the grid stays inside it.
@@ -127,6 +131,13 @@ internal sealed class GridForm : Form
         gear.Click += (_, _) => SettingsClicked?.Invoke();
         Controls.Add(gear);
 
+        volume = new VolumeRow(scale, textFont, gearFont, Background, TitleColor, HoverBorder)
+        {
+            // Its AutomationId in UI Automation, by which the GUI test finds it.
+            Name = "VolumeRow",
+        };
+        Controls.Add(volume);
+
         LayOut(state);
         ClientSize = contentSize;
 
@@ -172,6 +183,7 @@ internal sealed class GridForm : Form
         base.OnLoad(e);
         Location = Place();
         gear.Font = gearFont;
+        volume.ApplyFonts();
         ClientSize = contentSize;
         Location = Place();
     }
@@ -370,6 +382,8 @@ internal sealed class GridForm : Form
         {
             top = AddProblem(problem, top);
         }
+        volume.Bounds = new Rectangle(Px(EdgeSpace), top, columns * Px(TileSize), Px(VolumeRow.RowHeight));
+        top = volume.Bottom;
         contentSize = new Size(2 * Px(EdgeSpace) + columns * Px(TileSize), top + Px(EdgeSpace));
     }
 

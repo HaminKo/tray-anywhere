@@ -1,6 +1,6 @@
 # tray-anywhere
 
-Windows 11 shows tray icons (next to the clock, and the hidden ones behind the arrow) only on the main monitor's taskbar. tray-anywhere shows the apps' icons from there (not Windows' own, such as network, volume and the clock) in a small popup on another monitor. Clicking an icon there clicks the real one, with the left or the right mouse button.
+Windows 11 shows tray icons (next to the clock, and the hidden ones behind the arrow) only on the main monitor's taskbar. tray-anywhere shows the apps' icons from there (not Windows' own, such as network, volume and the clock) in a small popup on another monitor. Clicking an icon there clicks the real one, with the left or the right mouse button. A slider at the bottom of the popup changes Windows' volume.
 
 It uses only what comes with Windows and .NET: no extra libraries.
 
@@ -26,6 +26,7 @@ To uninstall, turn Start with Windows off, choose Exit tray-anywhere and delete 
 
 ## How to use
 - **[The popup](docs/guide.md#the-popup):** press Alt+` (Alt and the key left of 1 on a US keyboard). It opens on the monitor the mouse is on; its X, Escape or the same keys close it. Left- or right-click an icon as you would in the real tray.
+- **[Volume](docs/guide.md#volume):** the row at the bottom of the popup changes Windows' volume. Drag the slider; click the speaker to mute or unmute.
 - **[The floating button](docs/guide.md#the-floating-buttons):** each monitor other than the main one gets a small arrow button just above the clock. Click it to open or close the popup there.
 - **[Settings and Exit](docs/guide.md#the-settings-window):** right-click a floating button or the popup's background, then choose Settings... or Exit tray-anywhere. The settings window holds the hotkey, Start with Windows and each monitor's button.
 - **[Notifications](docs/guide.md#notifications):** while the mouse is on a monitor other than the main one, Windows' notifications show at its bottom right.
@@ -65,7 +66,7 @@ dotnet run --project src/TrayDump
 
 Add `-- pictures` to also save each icon's picture to a temp folder, or `-- click 5` / `-- rclick 5` to left- or right-click icon 5 of the list.
 
-A GUI test starts the app with a settings file of its own, works its buttons and popup, and checks what they show. It needs a second monitor, can run while tray-anywhere is running, and shows a test tray icon of its own for a few seconds. It never uses your mouse or keyboard:
+A GUI test starts the app with a settings file of its own, works its buttons and popup, and checks what they show. It needs a second monitor, can run while tray-anywhere is running, and shows a test tray icon of its own for a few seconds. It never uses your mouse or keyboard. It does change Windows' volume by 1 % for a moment, then puts it back exactly:
 
 ```powershell
 dotnet run --project src/GuiTest

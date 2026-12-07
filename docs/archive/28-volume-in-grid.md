@@ -36,3 +36,7 @@ Goal: the grid has a volume row: a speaker button that mutes and unmutes, a slid
 ## Test
 - Claude: build, format, the tray dump, the GUI test with a new step: the volume row is there, its slider shows the level Windows reports, and moving it one step changes Windows' level (then put back, if the owner agrees above). The look changes: screenshots (the owner exits tray-anywhere first), and retake docs/images/grid.png as docs/decisions.md 2026-11-22 says.
 - User: with sound playing, on each monitor: drag the slider, the sound follows; click the speaker, it mutes and unmutes; with the grid open, change the volume with the keyboard keys or Windows' own slider, the grid's slider follows within about a second; switch to headphones or another output device, the slider now changes that one; the row looks right on monitors with different scaling.
+
+## Progress
+- Step A (2026-12-06): built and tested by the owner; done. The owner took every suggestion above (docs/decisions.md 2026-12-06 "A volume row"). Volume.cs, VolumeRow.cs, the row in GridForm, the GUI test step (SoundLevel.cs), docs, docs/images/grid.png retaken on DISPLAY1. The slider is WinForms' `TrackBar` in Windows' own look (docs/research/volume.md "The slider").
+- Step B (a hand-drawn slider) not needed: the owner found the `TrackBar`'s look fine. To do 28 done.

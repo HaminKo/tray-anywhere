@@ -165,6 +165,7 @@ internal static class Program
         OpenAndClose(app, buttons, monitors);
         var (grid, draggedIcon) = TestIconInGrid(app, buttons[0], monitors[0]);
         var draggedPlace = DragGrid(grid, buttons[0], monitors[0], settingsPath);
+        VolumeInGrid(grid);
         CloseGrid(app, grid, buttons[0], monitors[0]);
         GearOpensSettings(app, buttons[0], monitors[0]);
         return (draggedPlace, draggedIcon);
@@ -1187,6 +1188,62 @@ internal static class Program
         Check(saved == offset, "the button's new place is saved in settings.json", $"saved {saved}, the button at {offset}");
         return buttonPlace;
     }
+
+    // The volume row: under the icons, as wide as them (its right end under the gear's).
+    // Its slider shows the level of Windows' default output device, a level set elsewhere
+    // shows on it within about a second (the row reads every 0.5 s), and a step of the
+    // slider (an arrow key) changes Windows' level by 1. The one check that changes
+    // something outside the test's folder and registry key: the user's level is put back
+    // exactly as it was, also when a check fails; mute is never touched (the owner's
+    // choice, To do 28), so the step is skipped while muted, as a move unmutes. Skipped
+    // without an output device.
+    private static void VolumeInGrid(AppWindow grid)
+    {
+        var row = new AppWindow(WaitFor("it has a volume row", () => grid.ControlWithId("VolumeRow")));
+        var gear = WaitFor("and its settings gear", () => grid.ControlWithId("Gear"));
+        var r = row.Bounds;
+        Check(TestedApp.Tiles(grid).All(tile => tile.Bounds.Bottom <= r.Top && tile.Bounds.Left >= r.Left) && r.Right == new AppWindow(gear).Bounds.Right,
+            "the volume row is under the icons, as wide as them", $"it is at {r}");
+        if (SoundLevel.Read() is not { } start)
+        {
+            Skipped("the volume slider: Windows has no output device");
+            return;
+        }
+        var slider = WaitFor("it has a volume slider", () => row.ControlWithId("Volume"));
+        var level = SoundLevel.Percent(start.Level);
+        // One step up, or down at 100; the slider's step goes back.
+        var up = level < 100;
+        var stepped = up ? level + 1 : level - 1;
+        try
+        {
+            WaitUntil($"the slider shows Windows' level, {level}", () => SliderValue(slider) == level, found: () => $"{SliderValue(slider)}");
+            SoundLevel.SetLevel(stepped / 100f);
+            WaitUntil($"Windows' level set to {stepped} from outside shows on the slider within 1.5 s", () => SliderValue(slider) == stepped,
+                seconds: 1.5, found: () => $"{SliderValue(slider)}");
+            if (start.Muted)
+            {
+                Skipped("a step of the slider: the sound is muted, and moving the slider unmutes it");
+            }
+            else
+            {
+                new AppWindow(slider).PressKey(up ? Win32.VkLeft : Win32.VkRight);
+                WaitUntil($"a step of the slider sets Windows' level back to {level}", () => WindowsLevel() == level, found: () => $"{WindowsLevel()}");
+            }
+            Check(SoundLevel.Read()?.Muted == start.Muted, "mute is as it was", "it changed");
+        }
+        finally
+        {
+            SoundLevel.SetLevel(start.Level);
+        }
+    }
+
+    // Windows' level from 0 to 100, or null without an output device.
+    private static int? WindowsLevel() => SoundLevel.Read() is { } now ? SoundLevel.Percent(now.Level) : null;
+
+    // A slider's value as UI Automation gives it, or null if it gives none. A WinForms
+    // slider gives it as text ("18"), not as a number (measured).
+    private static int? SliderValue(AutomationElement slider) =>
+        slider.TryGetCurrentPattern(ValuePattern.Pattern, out var pattern) && int.TryParse(((ValuePattern)pattern).Current.Value, out var value) ? value : null;
 
     // Escape closes the grid; opened again, it is above the dragged button now, and its X
     // closes it.
