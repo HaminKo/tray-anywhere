@@ -4,13 +4,15 @@
 - Updated: 2026-12-07
 
 ## To do
-Next number: 31. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
+Next number: 33. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
 
 ### Bugs me
 
 ### Someday
+- To do 31: Search the grid's icons (medium; user 2026-12-20): docs/todo/31-search.md
+- To do 32: Dividers to group the grid's icons (medium; user 2026-12-20): docs/todo/32-dividers.md
 
 ## Later, only if the user asks
 
