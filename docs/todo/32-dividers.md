@@ -34,3 +34,16 @@ Dragging icons into an order (To do 14) helps, but a long section still reads as
 ## Test
 - Claude: `dotnet build`, `dotnet format --verify-no-changes`, the GUI test with a new step (add a divider through the menu, check the rows after it by the tiles' places, check settings.json, remove it, Reset icon order removes it), screenshots of the grid with a divider (the look changes).
 - The user: add dividers in both sections, drag a divider and tiles across it by hand, the order and dividers stay after a refresh and a restart, remove one, Reset icon order clears them.
+
+## Decided (user 2026-12-20, Claude's suggestions)
+- A divider is a line across the grid; the icons after it start a new row. No group names.
+- "Add divider" only in the grid's right-click menu: at the end of the section under the click (Pinned if over neither). "Remove divider" in the divider's own right-click menu.
+- Dividers at a section's start or end, or two in a row, are shown.
+- Built before To do 31; the search hides the dividers when it comes (noted in 31's file).
+- New icons go at the end of their section: into the last group.
+- Going with: a dragged divider moves up and down and snaps to the gap between icons nearest the mouse; tiles drag across dividers; dividers aren't reached with Tab; dividers stay out of src/Tray.
+
+## Progress
+- [x] Step A (2026-12-20, tested by the user): refactor, no visible change. src/TrayAnywhere/DragButton.cs holds the press/drag/drop code (`Dragging`, `DragMoved`, `Dropped`); IconTile builds on it. GridForm: `Slots(top, tiles)` walks the list (a divider makes the walk start a new row in step B); `NearestPlace(section, tile)` tries each place and takes the nearest slot, rows first, then columns (tuple compare), so the empty end of the last row still means "last". For step B: give DragButton the pointer's x for a dragged divider (it moves only up and down; its anchor is the right edge of the icon before it, compared with the pointer, by row first), and let Section hold DragButtons.
+  - Checks that day: build and format passed; the tray dump failed ("no tray buttons", 0 pinned icons; also without StarCraft's full-screen window, a first guess that was wrong) and the GUI test failed at changing steps in the settings window (button color, size, hotkey box; also on the code before step A); the drag steps passed every run. Neither is from this to-do; a separate session was suggested for the tray dump.
+- [ ] Step B: dividers (~300 lines). IconOrder: divider keys (`|divider|N`, unique per section), placing them among the sorted icons, Merge never puts a removed divider back. A divider control (a line, hover border, dragged up and down, snapping by the mouse's x to the gap after an icon); "Add divider" in the grid's menu, "Remove divider" on the divider; Reset icon order clears them (it empties the lists). GUI test step: add through the menu, the next tile starts a new row, settings.json holds the key, remove, Reset clears one; a screenshot with a divider. Docs: README How to use, guide.md, decisions.md, CHANGELOG, CLAUDE.md's must-keep line. Model: Opus 5.5 at high effort (the divider's snapping).

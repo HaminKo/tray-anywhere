@@ -404,7 +404,6 @@ internal sealed class GridForm : Form
         {
             var tile = new IconTile(item, Picture(item, Px(IconSize)), Background, HoverBorder, Math.Max(1, Px(1)))
             {
-                Bounds = Slot(section, section.Tiles.Count),
                 // The section ("Pinned" or "Overflow") as the tile's AutomationId in UI
                 // Automation, for the GUI test.
                 Name = title,
@@ -418,30 +417,65 @@ internal sealed class GridForm : Form
             section.Tiles.Add(tile);
             Controls.Add(tile);
         }
-        return section.Top + Rows(section) * Px(TileSize);
+        var slots = Slots(section.Top, section.Tiles);
+        for (var i = 0; i < slots.Count; i++)
+        {
+            section.Tiles[i].Bounds = slots[i];
+        }
+        return slots[^1].Bottom;
     }
 
     // The tiles of both sections, in the order they show.
     private List<IconTile> AllTiles() => sections.SelectMany(section => section.Tiles).ToList();
 
-    private int Rows(Section section) => (section.Tiles.Count + columns - 1) / columns;
-
-    // Where the tile at this place in a section goes: in rows, left to right.
-    private Rectangle Slot(Section section, int place)
+    // Where each of these tiles goes, in this order, in a section whose first row starts
+    // at top: in rows, left to right. Worked out by walking the list rather than by
+    // place % columns, so that a tile can also start a new row early (To do 32's dividers).
+    private List<Rectangle> Slots(int top, List<IconTile> tiles)
     {
         var tileSize = Px(TileSize);
-        return new Rectangle(Px(EdgeSpace) + place % columns * tileSize, section.Top + place / columns * tileSize, tileSize, tileSize);
+        var slots = new List<Rectangle>();
+        var column = 0;
+        foreach (var _ in tiles)
+        {
+            if (column == columns)
+            {
+                column = 0;
+                top += tileSize;
+            }
+            slots.Add(new Rectangle(Px(EdgeSpace) + column * tileSize, top, tileSize, tileSize));
+            column++;
+        }
+        return slots;
     }
 
-    // The place in a section under a point, or the nearest one: a tile dropped outside its
-    // section stays in it, as Windows decides what is Pinned and what is Overflow.
-    private int NearestPlace(Section section, Point point)
+    // The place in its section for a dragged tile: each place is tried, and the one whose
+    // slot is nearest the tile's centre wins, first by row, then by column. So a tile over
+    // the empty end of the last row goes last, and a tile dropped outside its section stays
+    // in it, as Windows decides what is Pinned and what is Overflow. At most about 30
+    // tiles, so trying them all at each mouse move costs nothing.
+    private int NearestPlace(Section section, IconTile tile)
     {
-        var tileSize = Px(TileSize);
-        var column = Math.Clamp((point.X - Px(EdgeSpace)) / tileSize, 0, columns - 1);
-        var row = Math.Clamp((point.Y - section.Top) / tileSize, 0, Rows(section) - 1);
-        return Math.Min(row * columns + column, section.Tiles.Count - 1);
+        var center = Center(tile.Bounds);
+        var others = section.Tiles.Where(t => t != tile).ToList();
+        var best = 0;
+        var bestDistance = (Rows: int.MaxValue, Columns: int.MaxValue);
+        for (var place = 0; place <= others.Count; place++)
+        {
+            var order = new List<IconTile>(others);
+            order.Insert(place, tile);
+            var slot = Center(Slots(section.Top, order)[place]);
+            var distance = (Rows: Math.Abs(slot.Y - center.Y), Columns: Math.Abs(slot.X - center.X));
+            if (distance.CompareTo(bestDistance) < 0)
+            {
+                best = place;
+                bestDistance = distance;
+            }
+        }
+        return best;
     }
+
+    private static Point Center(Rectangle r) => new(r.X + r.Width / 2, r.Y + r.Height / 2);
 
     // A dragged tile moved with the mouse: it takes the place under its centre, and the
     // section's other tiles move to make room, as in Windows' overflow flyout.
@@ -454,15 +488,15 @@ internal sealed class GridForm : Form
             // No tooltip popping up over the tile on the move.
             toolTip.Active = false;
         }
-        var b = tile.Bounds;
-        var place = NearestPlace(section, new Point(b.X + b.Width / 2, b.Y + b.Height / 2));
+        var place = NearestPlace(section, tile);
         section.Tiles.Remove(tile);
         section.Tiles.Insert(place, tile);
+        var slots = Slots(section.Top, section.Tiles);
         for (var i = 0; i < section.Tiles.Count; i++)
         {
             if (section.Tiles[i] != tile)
             {
-                section.Tiles[i].Bounds = Slot(section, i);
+                section.Tiles[i].Bounds = slots[i];
             }
         }
     }
@@ -479,7 +513,7 @@ internal sealed class GridForm : Form
         }
         toolTip.Active = true;
         var place = section.Tiles.IndexOf(tile);
-        tile.Bounds = Slot(section, place);
+        tile.Bounds = Slots(section.Top, section.Tiles)[place];
         // Tab, the arrow keys and UI Automation (screen readers, the GUI test) go through
         // the tiles in the order of the grid's controls: make it the order they show in.
         var tiles = AllTiles();

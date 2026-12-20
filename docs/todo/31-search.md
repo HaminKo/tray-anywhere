@@ -15,6 +15,7 @@ With many tray icons, finding one in the grid means scanning every tile. Wanted:
 - src/GuiTest/Program.cs: the grid's steps, to add one for the search.
 
 ## Approach
+- To do 32 (dividers) is built first: while a search is on, the dividers are hidden and the sections laid out without them.
 - A search box on the grid's first line, left of the gear; the "Pinned" title moves to the line under it (or the box gets a line of its own above the sections, the gear at its right: pick what reads better in the screenshot).
 - Typing a letter or digit while the grid has the focus goes into the box, so no click on it is needed. The box starts empty each time the grid opens.
 - A match: the text appears in the icon's tooltip text or its program's file name, ignoring case. Tiles that don't match are hidden and the sections laid out again without them; a section with no match is left out; no match at all shows "No icons match." on the problem line.

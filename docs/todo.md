@@ -1,7 +1,7 @@
 ## Where we are
-- Now: no to-do open
+- Now: To do 32, step B (dividers)
 - Next: none (Bugs me is empty)
-- Updated: 2026-12-07
+- Updated: 2026-12-20
 
 ## To do
 Next number: 33. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
