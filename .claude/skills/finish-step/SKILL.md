@@ -14,7 +14,7 @@ Give only the message, as plain text in a code block (no git or PowerShell comma
 
 ## Phase 1: docs and commit message
 Only when the user has tested the whole step; if part of the test failed, fix that first.
-- Run the checks in CLAUDE.md "Build specifics" (`dotnet build`, `dotnet format --verify-no-changes`, and the tray dump and GUI test once they exist); all must pass.
+- Run the checks in CLAUDE.md "Build specifics" (`dotnet build`, `dotnet format --verify-no-changes`, and the tray dump and GUI test once they exist); all must pass. A build that fails because a file is in use (MSB3021) means the owner's hand-test copy (`dotnet run`) still runs: ask them to stop it (Ctrl+C in its terminal).
 - Check the changed files for anything on the "Never in tracked files" list in CLAUDE.md (personal paths, the GitHub login).
 - Finished to-do: remove its line from docs/todo.md and move its file unchanged with `git mv docs/todo/NN-name.md docs/archive/NN-name.md` (sessions read the archive only when a to-do names it). Numbers are never reused or renumbered.
 - One step of a bigger to-do: update its Progress list, ~10 lines at most (what was built, the user's choices, what the next step must know and does; a measurement only if it decided something).

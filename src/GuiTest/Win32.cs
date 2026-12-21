@@ -45,6 +45,10 @@ internal static class Win32
     // From SHQueryUserNotificationState: Windows shows notification popups now (no
     // full-screen program, no Do Not Disturb).
     public const int QunsAcceptsNotifications = 5;
+    // From the same: a full-screen program (2), a full-screen Direct3D game (3) or
+    // presentation mode (4) runs.
+    public const int QunsBusy = 2;
+    public const int QunsPresentationMode = 4;
     // The window of Windows' shell that shows every notification popup, as measured on
     // English Windows (docs/research/notifications.md).
     public const string ToastClass = "Windows.UI.Core.CoreWindow";

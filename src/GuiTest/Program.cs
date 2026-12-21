@@ -80,6 +80,15 @@ internal static class Program
         {
             Console.WriteLine("note  tray-anywhere is running: the test runs beside it");
         }
+        // A full-screen program hides the buttons on its monitor (by design), and the checks
+        // then fail at random places (2026-12-21: StarCraft full screen on the main monitor,
+        // three runs failed at three different checks).
+        if (Win32.SHQueryUserNotificationState(out var notificationState) == 0
+            && notificationState is >= Win32.QunsBusy and <= Win32.QunsPresentationMode)
+        {
+            Console.WriteLine($"A full-screen program is running (Windows' notification state {notificationState}). Close it, then run the test again.");
+            return 1;
+        }
         var monitors = Screen.AllScreens.Where(monitor => !monitor.Primary).ToList();
         if (monitors.Count == 0)
         {
