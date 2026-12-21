@@ -6,6 +6,9 @@ All notable changes to tray-anywhere. The format follows [Keep a Changelog](http
 ### Added
 - Dividers in the popup: right-click its background and choose "Add divider", then drag the line to split a section's icons into groups. Right-click a line to remove it.
 
+### Fixed
+- On newer Windows 11 builds the popup showed only "Overflow" and the message "Taskbar not read": Windows moved the taskbar's tray icons. "Pinned" shows again, and its icons take left and right clicks.
+
 ## 0.2.0 - 2026-12-07
 
 ### Added
