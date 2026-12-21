@@ -88,7 +88,8 @@ Console.WriteLine(
     $"Programs of the {appIcons.Count} app icons: {appIcons.Count(item => item.OwnerFoundBy == OwnerFoundBy.Name)} by name, "
     + $"{appIcons.Count(item => item.OwnerFoundBy == OwnerFoundBy.Order)} by order, "
     + $"{appIcons.Count(item => item.OwnerFoundBy == OwnerFoundBy.None)} not found. "
-    + $"Pictures: {appIcons.Count(item => item.Picture != null)}.");
+    + $"Pictures: {appIcons.Count(item => item.Picture != null)} "
+    + $"({appIcons.Count(item => item.PictureFromExe)} from the program's exe).");
 Console.WriteLine(
     $"Taskbar: first read {firstRead} ms (includes start-up), second read {secondRead} ms. "
     + $"Overflow: {overflowRead} ms. Programs: {ownersRead} ms.");

@@ -29,4 +29,7 @@ Ruled out, not in this to-do: badges and live state (Discord's red dot, OBS's re
 
 ## Test
 - Claude: `dotnet build`, `dotnet format --verify-no-changes`, `dotnet run --project src/TrayDump`: NVIDIA's icon has a program (`NVDisplay.Container.exe`), Little Big Mouse a picture; the other icons' programs unchanged (the 2026-12-20 dump: 25 app icons, 18 by name, 6 by order, 1 not found, NVIDIA). `dotnet run --project src/TrayDump -- pictures` to see the pictures. The GUI test once.
-- User: open the grid and compare the overflow with Windows' flyout: NVIDIA shows a green NVIDIA picture, Little Big Mouse its mouse picture; left and right clicks on both still reach the real icons.
+- User: open the grid and compare the overflow with Windows' flyout: NVIDIA shows a grey chip (the GPU-activity icon's stored picture; the green logo belongs to an entry Explorer doesn't show, measured), Little Big Mouse its mouse picture; left and right clicks on both still reach the real icons.
+
+## Progress
+- Built and tested by the owner 2026-12-20 (one step). Finished. Answers: the exe's icon for any icon whose stored picture is missing or empty; no green-logo fallback for NVIDIA. Also decided: a process known only by name counts only while the entry's exe exists (keeps a stale driver folder's entry out). Measurements: docs/research/uia-tray.md "In the code (To do 33)".

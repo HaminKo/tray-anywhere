@@ -2,6 +2,12 @@
 
 Each entry: `## YYYY-MM-DD: decision`, then the reason, who decided, and what was rejected and why. Newest first.
 
+## 2026-12-20: A program that runs as SYSTEM counts by its name; an empty stored picture gives way to the exe's icon
+- What: a process whose path can't be read counts as running by its file name, only in this session and only while the entry's exe exists on disk. An overflow icon whose stored picture is missing or has no visible pixel shows its program's exe icon; failing that, the generic picture. To do 33.
+- Reason: NVIDIA's `NVDisplay.Container.exe` runs as SYSTEM, so its icon had no program and the generic picture; Little Big Mouse's stored picture is fully see-through (both measured, docs/research/uia-tray.md "In the code (To do 33)"). The exe check keeps a driver update's stale entry (its folder gone) out of the order matching; the session check keeps another signed-in user's programs out (code review).
+- Decided by: the owner (Claude's suggestions, 2026-12-20).
+- Rejected: the exe icon only for Little Big Mouse (any empty picture is better served by the exe's icon than the generic one); showing NVIDIA's green logo when its entries can't be narrowed to one ("a generic picture beats a wrong one"; and Explorer shows the GPU-activity entry, a grey chip, not the logo).
+
 ## 2026-12-20: Dividers are entries in the saved icon order; while one is dragged the icons hold still and a bar marks its gap
 - What: a divider is a line across the grid within a section; the icons after it start a new row. "Add divider" in the grid's right-click menu adds one at the end of the section under the click; the user drags it up and down; "Remove divider" in its own right-click menu removes it. Saved in the section's order list (`PinnedOrder` / `OverflowOrder`) as `|divider|N`, N unique in the section ("|" can't be in a file name, so no icon's key looks like one). New icons go after every saved key, so into the last group. Reset icon order clears them with the rest. A section without icons is left out, its dividers too (they stay saved). To do 32.
 - Where a dragged divider lands: the gap nearest the mouse, by row first, then by column; a gap is the right edge of the icon before it and the left edge of the one after it, where they show. While a divider is dragged the icons hold still and a short upright bar marks that gap; they move into place when it is dropped. A dragged tile still moves the others as it goes (To do 14).

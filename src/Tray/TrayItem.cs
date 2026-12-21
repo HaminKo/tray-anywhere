@@ -36,14 +36,16 @@ public enum OwnerFoundBy
 // ExePath, OwnerFoundBy: the program behind an app icon, filled in by IconOwners.Find.
 // Picture: the icon as PNG bytes, or null. Taskbar icons: drawn from the taskbar as it
 // looks now. Overflow icons: Windows' stored picture of the icon, filled in by
-// IconOwners.Find; it can be older than the real one.
+// IconOwners.Find; it can be older than the real one. Where Windows stored none, or one
+// with nothing visible in it, the icon of the program's exe (PictureFromExe).
 public sealed record TrayItem(
     string Name,
     TrayItemKind Kind,
     Rectangle Bounds,
     string? ExePath = null,
     OwnerFoundBy OwnerFoundBy = OwnerFoundBy.None,
-    byte[]? Picture = null)
+    byte[]? Picture = null,
+    bool PictureFromExe = false)
 {
     // The tray button this item was read from, so TrayClicks clicks exactly that button
     // (names can be empty or repeat). Internal: code outside src/Tray never sees

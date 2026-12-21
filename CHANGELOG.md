@@ -8,6 +8,7 @@ All notable changes to tray-anywhere. The format follows [Keep a Changelog](http
 
 ### Fixed
 - On newer Windows 11 builds the popup showed only "Overflow" and the message "Taskbar not read": Windows moved the taskbar's tray icons. "Pinned" shows again, and its icons take left and right clicks.
+- Some hidden icons showed the wrong picture or none: NVIDIA's icon now shows its own picture, and an app whose stored picture is empty (Little Big Mouse) shows its program's icon.
 
 ## 0.2.0 - 2026-12-07
 

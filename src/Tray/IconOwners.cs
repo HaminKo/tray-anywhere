@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -12,7 +14,8 @@ namespace Tray;
 // the icons to Windows' list of tray icons (IconSettings). Nothing links an icon to its
 // entry exactly (measured: docs/research/uia-tray.md "Spike step C"), so this is a guess:
 // 1. Candidates: entries whose program runs now and that sit where the icon is (on the
-//    taskbar or in the overflow), in Windows' order, which is the tray's order.
+//    taskbar or in the overflow), in Windows' order, which is the tray's order. A program
+//    that runs as SYSTEM counts by its file name (ProcessesOf).
 // 2. An icon whose name points to a candidate takes the first such candidate after the
 //    previous match. Else, if its name points to one before that, it takes the nearest
 //    such one: two copies of a program (two VLC windows) share one entry, which the
@@ -43,9 +46,11 @@ public static class IconOwners
         {
             var onTaskbar = kind == TrayItemKind.Pinned;
             var candidates = settings
-                .Where(s => s.IsPromoted == onTaskbar && running.ContainsKey(s.ExePath))
-                .Select(s => new Candidate(
-                    s, Path.GetFileNameWithoutExtension(s.ExePath), Description(s.ExePath), running[s.ExePath]))
+                .Where(s => s.IsPromoted == onTaskbar)
+                .Select(s => (Setting: s, ProcessIds: ProcessesOf(s, running)))
+                .Where(c => c.ProcessIds != null)
+                .Select(c => new Candidate(
+                    c.Setting, Path.GetFileNameWithoutExtension(c.Setting.ExePath), Description(c.Setting.ExePath), c.ProcessIds!))
                 .ToList();
             var icons = Enumerable.Range(0, result.Count).Where(i => result[i].Kind == kind).ToList();
             MatchInOrder(result, icons, candidates, shown);
@@ -106,8 +111,81 @@ public static class IconOwners
         }
     }
 
-    private static TrayItem WithOwner(TrayItem item, Candidate owner, OwnerFoundBy foundBy) =>
-        item with { ExePath = owner.Setting.ExePath, OwnerFoundBy = foundBy, Picture = item.Picture ?? owner.Setting.Snapshot };
+    // The picture: the one drawn from the taskbar, else Windows' stored one, else (none, or
+    // nothing visible in it: Little Big Mouse's is fully see-through, measured) the icon of
+    // the program's exe, which is closer to the real icon than the grid's generic picture.
+    private static TrayItem WithOwner(TrayItem item, Candidate owner, OwnerFoundBy foundBy)
+    {
+        item = item with { ExePath = owner.Setting.ExePath, OwnerFoundBy = foundBy };
+        if (item.Picture != null)
+        {
+            return item;
+        }
+        if (HasVisiblePixel(owner.Setting.Snapshot))
+        {
+            return item with { Picture = owner.Setting.Snapshot };
+        }
+        var exeIcon = ExeIcon(owner.Setting.ExePath);
+        return item with { Picture = exeIcon, PictureFromExe = exeIcon != null };
+    }
+
+    // Whether the PNG has a pixel that isn't fully see-through. False if there is none or
+    // the bytes aren't a picture. Stops at the first such pixel, so a normal picture costs
+    // almost nothing.
+    private static bool HasVisiblePixel(byte[]? png)
+    {
+        if (png == null)
+        {
+            return false;
+        }
+        try
+        {
+            using var stream = new MemoryStream(png);
+            using var picture = new Bitmap(stream);
+            for (var y = 0; y < picture.Height; y++)
+            {
+                for (var x = 0; x < picture.Width; x++)
+                {
+                    if (picture.GetPixel(x, y).A > 0)
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+        catch (Exception e) when (e is ArgumentException or OutOfMemoryException or ExternalException)
+        {
+            // Not a picture: GDI+ reports broken image bytes with any of these.
+            return false;
+        }
+    }
+
+    // The exe's own icon as PNG bytes, or null if the exe is gone or has no readable icon.
+    private static byte[]? ExeIcon(string exePath)
+    {
+        if (!File.Exists(exePath))
+        {
+            return null;
+        }
+        try
+        {
+            using var icon = Icon.ExtractAssociatedIcon(exePath);
+            if (icon == null)
+            {
+                return null;
+            }
+            using var bitmap = icon.ToBitmap();
+            using var png = new MemoryStream();
+            bitmap.Save(png, ImageFormat.Png);
+            return png.ToArray();
+        }
+        catch (Exception e) when (e is ArgumentException or IOException or ExternalException)
+        {
+            // Removed meanwhile, or not a file Windows reads icons from, or GDI+ failed.
+            return null;
+        }
+    }
 
     // Whether an icon's name points to this candidate: the name starts with the entry's first
     // tooltip ("New quick note"), or holds the program's file name ("Steam") or its
@@ -130,39 +208,83 @@ public static class IconOwners
     private static string Description(string exePath) =>
         File.Exists(exePath) ? FileVersionInfo.GetVersionInfo(exePath).FileDescription ?? "" : "";
 
-    // The full paths of the programs that run now, each with its processes' IDs. Asks each
-    // process with limited rights, which Windows also grants for programs that run as
-    // administrator (Task Manager often does); .NET's Process.MainModule needs more rights
-    // and fails there.
-    private static Dictionary<string, List<int>> RunningPrograms()
+    // The programs that run now, each with its processes' IDs. ByPath: by full path.
+    // ByNameOnly: by file name without ".exe", for processes whose path can't be read.
+    private sealed record RunningProcesses(Dictionary<string, List<int>> ByPath, Dictionary<string, List<int>> ByNameOnly);
+
+    // The processes that run an entry's program, or null if none does. A process whose path
+    // can't be read counts by its file name, but only while the entry's exe exists: a driver
+    // update leaves NVIDIA's entries for the old driver folder behind (measured), and such an
+    // entry, counted as running, would take part in the order matching.
+    private static List<int>? ProcessesOf(IconSetting setting, RunningProcesses running)
     {
-        var programs = new Dictionary<string, List<int>>(StringComparer.OrdinalIgnoreCase);
+        if (running.ByPath.TryGetValue(setting.ExePath, out var processIds))
+        {
+            return processIds;
+        }
+        var name = Path.GetFileNameWithoutExtension(setting.ExePath);
+        if (running.ByNameOnly.TryGetValue(name, out processIds) && File.Exists(setting.ExePath))
+        {
+            return processIds;
+        }
+        return null;
+    }
+
+    // Asks each process for its path with limited rights, which Windows also grants for
+    // programs that run as administrator (Task Manager often does); .NET's
+    // Process.MainModule needs more rights and fails there. A program that runs as SYSTEM
+    // refuses even that (NVIDIA's NVDisplay.Container.exe, which has tray icons, measured),
+    // but its name comes with the process list, without asking it. Only processes in this
+    // session count by name: another signed-in user's programs aren't ours (NVIDIA runs one
+    // copy in this session, measured).
+    private static RunningProcesses RunningPrograms()
+    {
+        using var self = Process.GetCurrentProcess();
+        var thisSession = self.SessionId;
+        var running = new RunningProcesses(
+            new Dictionary<string, List<int>>(StringComparer.OrdinalIgnoreCase),
+            new Dictionary<string, List<int>>(StringComparer.OrdinalIgnoreCase));
         foreach (var process in Process.GetProcesses())
         {
             using (process)
             {
-                var handle = OpenProcess(ProcessQueryLimitedInformation, false, process.Id);
-                if (handle == IntPtr.Zero)
+                var exePath = ExePathOf(process.Id);
+                if (exePath != null)
                 {
-                    // Windows' protected processes; they have no tray icons.
-                    continue;
+                    Add(running.ByPath, exePath, process.Id);
                 }
-                var path = new StringBuilder(1024);
-                var length = path.Capacity;
-                if (QueryFullProcessImageName(handle, 0, path, ref length))
+                else if (process.SessionId == thisSession)
                 {
-                    var exePath = path.ToString();
-                    if (!programs.TryGetValue(exePath, out var processIds))
-                    {
-                        processIds = [];
-                        programs[exePath] = processIds;
-                    }
-                    processIds.Add(process.Id);
+                    Add(running.ByNameOnly, process.ProcessName, process.Id);
                 }
-                CloseHandle(handle);
             }
         }
-        return programs;
+        return running;
+    }
+
+    // The process's full exe path, or null if Windows refuses it.
+    private static string? ExePathOf(int processId)
+    {
+        var handle = OpenProcess(ProcessQueryLimitedInformation, false, processId);
+        if (handle == IntPtr.Zero)
+        {
+            return null;
+        }
+        var path = new StringBuilder(1024);
+        var length = path.Capacity;
+        var exePath = QueryFullProcessImageName(handle, 0, path, ref length) ? path.ToString() : null;
+        CloseHandle(handle);
+        return exePath;
+    }
+
+    private static void Add(Dictionary<string, List<int>> programs, string key, int processId)
+    {
+        if (!programs.TryGetValue(key, out var processIds))
+        {
+            processIds = [];
+            programs[key] = processIds;
+        }
+        processIds.Add(processId);
     }
 
     private const uint ProcessQueryLimitedInformation = 0x1000;

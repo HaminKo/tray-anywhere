@@ -1,6 +1,6 @@
 ## Where we are
 - Now: To do 31 (search the grid)
-- Next: To do 33 (right overflow pictures for NVIDIA and Little Big Mouse)
+- Next: (Bugs me is empty)
 - Updated: 2026-12-20
 
 ## To do
@@ -10,7 +10,6 @@ Next number: 34. Numbers are permanent: never renumber or reuse one; to move a t
 - To do 31: Search the grid's icons (medium; user 2026-12-20): docs/todo/31-search.md
 
 ### Bugs me
-- To do 33: Right pictures for NVIDIA's and Little Big Mouse's overflow icons (small; user 2026-12-20): docs/todo/33-overflow-pictures.md
 
 ### Someday
 
