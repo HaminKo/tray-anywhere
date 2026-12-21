@@ -1,5 +1,5 @@
 ## Where we are
-- Now: To do 32, step B (dividers)
+- Now: To do 31 (search the grid)
 - Next: none (Bugs me is empty)
 - Updated: 2026-12-20
 
@@ -7,12 +7,11 @@
 Next number: 33. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
+- To do 31: Search the grid's icons (medium; user 2026-12-20): docs/todo/31-search.md
 
 ### Bugs me
 
 ### Someday
-- To do 31: Search the grid's icons (medium; user 2026-12-20): docs/todo/31-search.md
-- To do 32: Dividers to group the grid's icons (medium; user 2026-12-20): docs/todo/32-dividers.md
 
 ## Later, only if the user asks
 

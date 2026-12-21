@@ -13,7 +13,8 @@ namespace TrayAnywhere;
 // arrow), with each icon's tooltip text on hover. It stays on top until its X, Escape,
 // the hotkey, its floating button or its settings gear closes it, and can be dragged by
 // its title bar within its monitor (owner's choice). Its tiles can be dragged into another
-// order within their section; App saves that order and sorts each read by it. Under the
+// order within their section, and dividers added there split them into groups; App saves
+// that order and sorts each read by it. Under the
 // icons, a volume row (VolumeRow). A new grid is made each time it opens, laid out at the
 // scale of the monitor it opens on.
 internal sealed class GridForm : Form
@@ -37,12 +38,17 @@ internal sealed class GridForm : Form
     private const int GearSymbolHeight = 14;
     // The gear symbol in Segoe Fluent Icons, which ships with Windows 11.
     private const string GearSymbol = "";
+    // A divider: a strip this high, high enough to grab, with a line across its middle that
+    // stops this far from the grid's sides.
+    private const int DividerHeight = 12;
+    private const int DividerInset = 6;
 
     // Dark, like the taskbar here: its icon pictures carry its dark background (owner's choice).
     private static readonly Color Background = Color.FromArgb(32, 32, 32);
     private static readonly Color TitleColor = Color.FromArgb(220, 220, 220);
     private static readonly Color ProblemColor = Color.FromArgb(160, 160, 160);
     private static readonly Color HoverBorder = Color.FromArgb(110, 110, 110);
+    private static readonly Color DividerColor = Color.FromArgb(80, 80, 80);
 
     // The scaling of the grid's monitor: 1.5 at 150 %.
     private readonly float scale;
@@ -76,17 +82,24 @@ internal sealed class GridForm : Form
     private readonly List<Section> sections = [];
     // The number of tiles in a row, the same in both sections.
     private int columns;
-    // The tile the user drags, or null; and its place in its section when the drag began.
-    private IconTile? dragged;
+    // The tile or divider the user drags, or null; and its place in its section when the
+    // drag began.
+    private DragButton? dragged;
     private int draggedFrom;
-    // The read the grid shows now.
-    private TrayState shown = TrayState.Empty;
+    // While a divider is dragged: the place it drops into, and the bar that marks that gap.
+    private int dividerPlace;
+    private Control? gapMark;
+    // What the grid shows now.
+    private GridContent shown = GridContent.Empty;
+    // Where the last right click on the grid's background was, in the grid: "Add divider"
+    // adds one to the section there.
+    private Point menuClick;
 
-    // state: what to show. monitor: the monitor to open on. place: where the user last
+    // content: what to show. monitor: the monitor to open on. place: where the user last
     // dragged the grid on that monitor, or null. button: the floating button there, or
     // null. Without a place the grid opens next to the button, or else in the corner.
     // menu: the right-click menu of its background (AppMenu), disposed with the grid.
-    public GridForm(TrayState state, Screen monitor, Point? place, FloatingButton? button, ContextMenuStrip menu)
+    public GridForm(GridContent content, Screen monitor, Point? place, FloatingButton? button, ContextMenuStrip menu)
     {
         Monitor = monitor;
         scale = Dpi.ScaleOf(monitor);
@@ -138,7 +151,7 @@ internal sealed class GridForm : Form
         };
         Controls.Add(volume);
 
-        LayOut(state);
+        LayOut(content);
         ClientSize = contentSize;
 
         // Made in the middle of its monitor; OnLoad moves it to its place there. Not at a
@@ -163,8 +176,9 @@ internal sealed class GridForm : Form
     // button, the button has moved along.
     public event Action<Point>? Dragged;
 
-    // The user dragged a tile to another place: the section's icons in their new order.
-    public event Action<TrayItemKind, List<TrayItem>>? Reordered;
+    // The user dragged a tile or a divider to another place, or added or removed a divider:
+    // the keys of the section's icons and dividers in their new order (IconOrder).
+    public event Action<TrayItemKind, List<string>>? Reordered;
 
     // A click on the settings gear. App closes the grid and opens the settings window.
     public event Action? SettingsClicked;
@@ -188,36 +202,92 @@ internal sealed class GridForm : Form
         Location = Place();
     }
 
-    // Shows a newer read of the tray. With the same number of icons in each section and
-    // the same problem line, the tiles stay and change only where an icon's picture or
-    // tooltip did, so a tooltip being read or the hover border doesn't go away at every
-    // refresh. Otherwise the grid is laid out again, on the same monitor: in its corner or
-    // above its button it grows up and to the left, below its button down and to the left;
-    // once dragged it keeps its top-left corner. Not while the user drags a tile: a new
-    // layout would take the tile from under the mouse; the next refresh comes within 2 s.
-    public void ShowState(TrayState state)
+    // Shows a newer read of the tray. With the same number of icons in each section, the
+    // same dividers between them and the same problem line, the tiles stay and change only
+    // where an icon's picture or tooltip did, so a tooltip being read or the hover border
+    // doesn't go away at every refresh. Otherwise the grid is laid out again (ShowAnew).
+    // Not while the user drags a tile or a divider: a new layout would take it from under
+    // the mouse; the next refresh comes within 2 s.
+    public void ShowState(GridContent content)
     {
         if (dragged != null)
         {
             return;
         }
-        if (state.Pinned.Count != shown.Pinned.Count || state.Overflow.Count != shown.Overflow.Count || state.Problem != shown.Problem)
+        if (!SameShape(content.Pinned, shown.Pinned) || !SameShape(content.Overflow, shown.Overflow) || content.Problem != shown.Problem)
         {
-            LayOut(state);
-            ClientSize = contentSize;
-            Location = Place();
-            // The section titles and the problem line are drawn in OnPaint.
-            Invalidate();
+            ShowAnew(content);
             return;
         }
-        var items = state.Pinned.Concat(state.Overflow).ToList();
+        var items = content.Pinned.Concat(content.Overflow).Where(entry => !entry.IsDivider).ToList();
         var tiles = AllTiles();
         for (var i = 0; i < tiles.Count; i++)
         {
-            UpdateTile(tiles[i], items[i]);
+            UpdateTile(tiles[i], items[i].Item!);
         }
-        shown = state;
+        shown = content;
     }
+
+    // True when two sections have the same number of places and the same dividers at the
+    // same places.
+    private static bool SameShape(List<GridEntry> a, List<GridEntry> b) =>
+        a.Select(entry => entry.IsDivider ? entry.Key : null).SequenceEqual(b.Select(entry => entry.IsDivider ? entry.Key : null));
+
+    // Lays the grid out again for this content, on the same monitor: in its corner or above
+    // its button it grows up and to the left, below its button down and to the left; once
+    // dragged it keeps its top-left corner.
+    private void ShowAnew(GridContent content)
+    {
+        LayOut(content);
+        ClientSize = contentSize;
+        Location = Place();
+        // The section titles and the problem line are drawn in OnPaint.
+        Invalidate();
+    }
+
+    // "Add divider" in the grid's right-click menu: a divider at the end of the section
+    // under the click (the first if the click was above both), which the user then drags
+    // to its place.
+    public void AddDivider()
+    {
+        if (IsDisposed || sections.Count == 0)
+        {
+            return;
+        }
+        var section = sections.LastOrDefault(s => s.Top - Px(TitleHeight) <= menuClick.Y) ?? sections[0];
+        var entries = Entries(section);
+        entries.Add(new GridEntry(IconOrder.NewDivider(entries.Select(entry => entry.Key)), null));
+        Change(section, entries);
+    }
+
+    // "Remove divider" in a divider's right-click menu.
+    private void RemoveDivider(Section section, Divider divider)
+    {
+        // The grid may have closed or been laid out anew since the click.
+        if (IsDisposed || !sections.Contains(section) || !section.Buttons.Contains(divider))
+        {
+            return;
+        }
+        var entries = Entries(section);
+        entries.RemoveAll(entry => entry.Key == divider.Key);
+        Change(section, entries);
+    }
+
+    // Shows a section with these icons and dividers, and sends out its new order to be saved.
+    private void Change(Section section, List<GridEntry> entries)
+    {
+        ShowAnew(WithSection(section.Kind, entries));
+        Reordered?.Invoke(section.Kind, entries.Select(entry => entry.Key).ToList());
+    }
+
+    // What the grid shows, with this section's icons and dividers in place of its old ones.
+    private GridContent WithSection(TrayItemKind kind, List<GridEntry> entries) =>
+        kind == TrayItemKind.Pinned ? shown with { Pinned = entries } : shown with { Overflow = entries };
+
+    // A section's icons and dividers in the order they show.
+    private static List<GridEntry> Entries(Section section) => section.Buttons
+        .Select(button => button is IconTile tile ? new GridEntry(IconOrder.Key(tile.Item), tile.Item) : new GridEntry(((Divider)button).Key, null))
+        .ToList();
 
     // Points a tile to the same icon in a newer read, and redraws it only if its picture
     // or tooltip changed. The tile keeps the newest item, so a click goes to the newest
@@ -341,6 +411,10 @@ internal sealed class GridForm : Form
     // opens the menu on this monitor (AppMenu).
     protected override void WndProc(ref Message m)
     {
+        if (AppMenu.ClickOf(this, m) is { } click)
+        {
+            menuClick = PointToClient(click);
+        }
         if (!TopWindow.KeepOnMonitor(ref m, area) && !AppMenu.OpenAtClick(this, m))
         {
             base.WndProc(ref m);
@@ -349,35 +423,37 @@ internal sealed class GridForm : Form
 
     // Makes the tiles and texts for this read, in place of any made before, and works out
     // the grid's size (contentSize). The caller sets the window's size.
-    private void LayOut(TrayState state)
+    private void LayOut(GridContent content)
     {
         // The tooltips first, so the ToolTip doesn't hold on to disposed tiles. Dispose
-        // also takes a tile out of the grid's Controls.
+        // also takes a tile or divider out of the grid's Controls.
         toolTip.RemoveAll();
-        foreach (var tile in AllTiles())
+        foreach (var button in sections.SelectMany(section => section.Buttons))
         {
-            tile.Dispose();
+            button.Dispose();
         }
         sections.Clear();
         captions.Clear();
-        shown = state;
+        shown = content;
 
-        columns = Math.Clamp(Math.Max(state.Pinned.Count, state.Overflow.Count), MinColumns, MaxColumns);
+        var pinnedCount = content.Pinned.Count(entry => !entry.IsDivider);
+        var overflowCount = content.Overflow.Count(entry => !entry.IsDivider);
+        columns = Math.Clamp(Math.Max(pinnedCount, overflowCount), MinColumns, MaxColumns);
         var top = Px(EdgeSpace);
         // The gear on the first line, right-aligned with the tiles. Its tooltip again here:
         // RemoveAll above took it too.
         var gearSize = Px(TitleHeight);
         gear.Bounds = new Rectangle(Px(EdgeSpace) + columns * Px(TileSize) - gearSize, top, gearSize, gearSize);
         toolTip.SetToolTip(gear, "Settings");
-        top = AddSection("Pinned", TrayItemKind.Pinned, state.Pinned, top);
-        top = AddSection("Overflow", TrayItemKind.Overflow, state.Overflow, top);
-        var noIcons = state.Pinned.Count == 0 && state.Overflow.Count == 0;
+        top = AddSection("Pinned", TrayItemKind.Pinned, content.Pinned, top);
+        top = AddSection("Overflow", TrayItemKind.Overflow, content.Overflow, top);
+        var noIcons = pinnedCount == 0 && overflowCount == 0;
         if (noIcons)
         {
             // No section title: the gear has the first line to itself, above the problem line.
             top += gearSize;
         }
-        var problem = state.Problem ?? (noIcons ? "No tray icons found." : null);
+        var problem = content.Problem ?? (noIcons ? "No tray icons found." : null);
         if (problem != null)
         {
             top = AddProblem(problem, top);
@@ -387,11 +463,12 @@ internal sealed class GridForm : Form
         contentSize = new Size(2 * Px(EdgeSpace) + columns * Px(TileSize), top + Px(EdgeSpace));
     }
 
-    // A section: its title, then its icons in rows. Returns where the next part starts.
-    // An empty section is left out.
-    private int AddSection(string title, TrayItemKind kind, List<TrayItem> items, int top)
+    // A section: its title, then its icons in rows, and its dividers. Returns where the
+    // next part starts. A section without icons is left out, its dividers too (they stay
+    // saved).
+    private int AddSection(string title, TrayItemKind kind, List<GridEntry> entries, int top)
     {
-        if (items.Count == 0)
+        if (entries.All(entry => entry.IsDivider))
         {
             return top;
         }
@@ -400,44 +477,71 @@ internal sealed class GridForm : Form
         var section = new Section(kind, top + Px(TitleHeight), []);
         sections.Add(section);
 
-        foreach (var item in items)
+        foreach (var entry in entries)
         {
-            var tile = new IconTile(item, Picture(item, Px(IconSize)), Background, HoverBorder, Math.Max(1, Px(1)))
-            {
-                // The section ("Pinned" or "Overflow") as the tile's AutomationId in UI
-                // Automation, for the GUI test.
-                Name = title,
-            };
-            SetText(tile, TooltipText(item));
-            // tile.Item, not item: the tile gets the newest item at each refresh.
-            tile.Click += (_, _) => IconClicked?.Invoke(tile.Item, MouseButtons.Left, MenuPoint(tile));
-            tile.RightClick += () => IconClicked?.Invoke(tile.Item, MouseButtons.Right, MenuPoint(tile));
-            tile.DragMoved += () => MoveDragged(section, tile);
-            tile.Dropped += () => Drop(section, tile);
-            section.Tiles.Add(tile);
-            Controls.Add(tile);
+            DragButton button = entry.Item is { } item ? NewTile(title, item) : NewDivider(section, entry.Key);
+            button.DragMoved += () => MoveDragged(section, button);
+            button.Dropped += () => Drop(section, button);
+            section.Buttons.Add(button);
+            Controls.Add(button);
         }
-        var slots = Slots(section.Top, section.Tiles);
+        var slots = Slots(section.Top, section.Buttons);
         for (var i = 0; i < slots.Count; i++)
         {
-            section.Tiles[i].Bounds = slots[i];
+            section.Buttons[i].Bounds = slots[i];
         }
-        return slots[^1].Bottom;
+        section.Bottom = slots[^1].Bottom;
+        return section.Bottom;
+    }
+
+    private IconTile NewTile(string title, TrayItem item)
+    {
+        var tile = new IconTile(item, Picture(item, Px(IconSize)), Background, HoverBorder, Math.Max(1, Px(1)))
+        {
+            // The section ("Pinned" or "Overflow") as the tile's AutomationId in UI
+            // Automation, for the GUI test.
+            Name = title,
+        };
+        SetText(tile, TooltipText(item));
+        // tile.Item, not item: the tile gets the newest item at each refresh.
+        tile.Click += (_, _) => IconClicked?.Invoke(tile.Item, MouseButtons.Left, MenuPoint(tile));
+        tile.RightClick += () => IconClicked?.Invoke(tile.Item, MouseButtons.Right, MenuPoint(tile));
+        return tile;
+    }
+
+    private Divider NewDivider(Section section, string key)
+    {
+        var menu = new DarkMenu();
+        var divider = new Divider(key, menu, Background, HoverBorder, DividerColor, Math.Max(1, Px(1)), Px(DividerInset));
+        // Once the menu has closed: removing the divider disposes its menu.
+        menu.AddItem("Remove divider", () => AppMenu.Later(() => RemoveDivider(section, divider)));
+        return divider;
     }
 
     // The tiles of both sections, in the order they show.
-    private List<IconTile> AllTiles() => sections.SelectMany(section => section.Tiles).ToList();
+    private List<IconTile> AllTiles() => sections.SelectMany(section => section.Buttons.OfType<IconTile>()).ToList();
 
-    // Where each of these tiles goes, in this order, in a section whose first row starts
-    // at top: in rows, left to right. Worked out by walking the list rather than by
-    // place % columns, so that a tile can also start a new row early (To do 32's dividers).
-    private List<Rectangle> Slots(int top, List<IconTile> tiles)
+    // Where each of these tiles and dividers goes, in this order, in a section whose first
+    // row starts at top: tiles in rows, left to right; a divider across the grid under the
+    // row before it, and the next tile starts a new row under it.
+    private List<Rectangle> Slots(int top, List<DragButton> buttons)
     {
         var tileSize = Px(TileSize);
         var slots = new List<Rectangle>();
         var column = 0;
-        foreach (var _ in tiles)
+        foreach (var button in buttons)
         {
+            if (button is Divider)
+            {
+                if (column > 0)
+                {
+                    column = 0;
+                    top += tileSize;
+                }
+                slots.Add(new Rectangle(Px(EdgeSpace), top, columns * tileSize, Px(DividerHeight)));
+                top += Px(DividerHeight);
+                continue;
+            }
             if (column == columns)
             {
                 column = 0;
@@ -456,16 +560,15 @@ internal sealed class GridForm : Form
     // tiles, so trying them all at each mouse move costs nothing.
     private int NearestPlace(Section section, IconTile tile)
     {
+        var others = section.Buttons.Where(b => b != tile).ToList();
         var center = Center(tile.Bounds);
-        var others = section.Tiles.Where(t => t != tile).ToList();
         var best = 0;
         var bestDistance = (Rows: int.MaxValue, Columns: int.MaxValue);
         for (var place = 0; place <= others.Count; place++)
         {
-            var order = new List<IconTile>(others);
+            var order = new List<DragButton>(others);
             order.Insert(place, tile);
-            var slot = Center(Slots(section.Top, order)[place]);
-            var distance = (Rows: Math.Abs(slot.Y - center.Y), Columns: Math.Abs(slot.X - center.X));
+            var distance = Distance(Center(Slots(section.Top, order)[place]), center);
             if (distance.CompareTo(bestDistance) < 0)
             {
                 best = place;
@@ -475,36 +578,88 @@ internal sealed class GridForm : Form
         return best;
     }
 
-    private static Point Center(Rectangle r) => new(r.X + r.Width / 2, r.Y + r.Height / 2);
-
-    // A dragged tile moved with the mouse: it takes the place under its centre, and the
-    // section's other tiles move to make room, as in Windows' overflow flyout.
-    private void MoveDragged(Section section, IconTile tile)
+    // The place for a dragged divider among the others (their places on screen, which hold
+    // still during its drag): the gap nearest the mouse, first by row, then by column. A gap
+    // is the right edge of what comes before it and the left edge of what comes after it.
+    // Returns the place and the gap's bar (GapMark), as high as the tile or divider beside it.
+    private (int Place, Rectangle Mark) NearestGap(List<Rectangle> others, Point mouse)
     {
-        if (dragged == null)
+        var best = (Place: 0, Mark: Rectangle.Empty);
+        var bestDistance = (Rows: int.MaxValue, Columns: int.MaxValue);
+        for (var place = 0; place <= others.Count; place++)
         {
-            dragged = tile;
-            draggedFrom = section.Tiles.IndexOf(tile);
-            // No tooltip popping up over the tile on the move.
-            toolTip.Active = false;
-        }
-        var place = NearestPlace(section, tile);
-        section.Tiles.Remove(tile);
-        section.Tiles.Insert(place, tile);
-        var slots = Slots(section.Top, section.Tiles);
-        for (var i = 0; i < section.Tiles.Count; i++)
-        {
-            if (section.Tiles[i] != tile)
+            if (place > 0)
             {
-                section.Tiles[i].Bounds = slots[i];
+                Consider(others[place - 1], others[place - 1].Right, place);
+            }
+            if (place < others.Count)
+            {
+                Consider(others[place], others[place].Left, place);
+            }
+        }
+        return best;
+
+        void Consider(Rectangle beside, int x, int place)
+        {
+            var distance = Distance(new Point(x, beside.Y + beside.Height / 2), mouse);
+            if (distance.CompareTo(bestDistance) < 0)
+            {
+                var width = Math.Max(2, Px(2));
+                best = (place, new Rectangle(x - width / 2, beside.Y, width, beside.Height));
+                bestDistance = distance;
             }
         }
     }
 
-    // The user let go of a dragged tile: it goes into its place, and a new order goes out
-    // to be saved. Also called when the grid closes during a drag (Escape): then nothing
-    // more happens.
-    private void Drop(Section section, IconTile tile)
+    private static (int Rows, int Columns) Distance(Point a, Point b) => (Math.Abs(a.Y - b.Y), Math.Abs(a.X - b.X));
+
+    private static Point Center(Rectangle r) => new(r.X + r.Width / 2, r.Y + r.Height / 2);
+
+    // A dragged tile moved with the mouse: it takes the place under it, and the section's
+    // other tiles and dividers move to make room, as in Windows' overflow flyout. A dragged
+    // divider: the others hold still and a bar marks the gap it drops into; they move once
+    // it is dropped. Were they to move during its drag, a divider moved down from the middle
+    // of a row would pull the icons after it up under the mouse, and land icons too far
+    // (code review, To do 32).
+    private void MoveDragged(Section section, DragButton button)
+    {
+        if (dragged == null)
+        {
+            dragged = button;
+            draggedFrom = section.Buttons.IndexOf(button);
+            // No tooltip popping up over the tile on the move.
+            toolTip.Active = false;
+        }
+        if (button is Divider)
+        {
+            var others = section.Buttons.Where(b => b != button).Select(b => b.Bounds).ToList();
+            (dividerPlace, var mark) = NearestGap(others, button.Pointer);
+            if (gapMark == null)
+            {
+                gapMark = new Control { BackColor = TitleColor };
+                Controls.Add(gapMark);
+                gapMark.BringToFront();
+            }
+            gapMark.Bounds = mark;
+            return;
+        }
+        var place = NearestPlace(section, (IconTile)button);
+        section.Buttons.Remove(button);
+        section.Buttons.Insert(place, button);
+        var slots = Slots(section.Top, section.Buttons);
+        for (var i = 0; i < section.Buttons.Count; i++)
+        {
+            if (section.Buttons[i] != button)
+            {
+                section.Buttons[i].Bounds = slots[i];
+            }
+        }
+    }
+
+    // The user let go of a dragged tile or divider: it goes into its place, and a new order
+    // goes out to be saved. Also called when the grid closes during a drag (Escape): then
+    // nothing more happens.
+    private void Drop(Section section, DragButton button)
     {
         dragged = null;
         if (Disposing || IsDisposed)
@@ -512,19 +667,46 @@ internal sealed class GridForm : Form
             return;
         }
         toolTip.Active = true;
-        var place = section.Tiles.IndexOf(tile);
-        tile.Bounds = Slots(section.Top, section.Tiles)[place];
+        if (button is Divider)
+        {
+            gapMark?.Dispose();
+            gapMark = null;
+            section.Buttons.Remove(button);
+            section.Buttons.Insert(dividerPlace, button);
+        }
+        var slots = Slots(section.Top, section.Buttons);
+        for (var i = 0; i < section.Buttons.Count; i++)
+        {
+            section.Buttons[i].Bounds = slots[i];
+        }
+        var place = section.Buttons.IndexOf(button);
         // Tab, the arrow keys and UI Automation (screen readers, the GUI test) go through
         // the tiles in the order of the grid's controls: make it the order they show in.
-        var tiles = AllTiles();
-        for (var i = 0; i < tiles.Count; i++)
+        var buttons = sections.SelectMany(s => s.Buttons).ToList();
+        for (var i = 0; i < buttons.Count; i++)
         {
-            tiles[i].TabIndex = i;
-            Controls.SetChildIndex(tiles[i], i);
+            buttons[i].TabIndex = i;
+            Controls.SetChildIndex(buttons[i], i);
         }
         if (place != draggedFrom)
         {
-            Reordered?.Invoke(section.Kind, section.Tiles.Select(t => t.Item).ToList());
+            // Kept as shown, so the next refresh, sorted by the new order, keeps the tiles.
+            var entries = Entries(section);
+            shown = WithSection(section.Kind, entries);
+            Reordered?.Invoke(section.Kind, entries.Select(entry => entry.Key).ToList());
+        }
+        // A divider moved, or a tile moved across one, can change the number of rows: then
+        // what is below the section and the grid's height must change too, so the whole grid
+        // is laid out again. Once the release has run: that disposes this button.
+        if (slots[^1].Bottom != section.Bottom)
+        {
+            AppMenu.Later(() =>
+            {
+                if (!IsDisposed && dragged == null)
+                {
+                    ShowAnew(shown);
+                }
+            });
         }
     }
 
@@ -653,7 +835,10 @@ internal sealed class GridForm : Form
     // A text the grid draws itself, in this rectangle, with this font and colour.
     private sealed record Caption(string Text, Font Font, Color Color, Rectangle Bounds, TextFormatFlags Flags);
 
-    // Pinned or Overflow: where its first row of tiles starts, and its tiles in the order
-    // they show.
-    private sealed record Section(TrayItemKind Kind, int Top, List<IconTile> Tiles);
+    // Pinned or Overflow: where its first row of tiles starts, and its tiles and dividers
+    // in the order they show. Bottom: where it ended when the grid was laid out.
+    private sealed record Section(TrayItemKind Kind, int Top, List<DragButton> Buttons)
+    {
+        public int Bottom { get; set; }
+    }
 }

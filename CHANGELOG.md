@@ -3,6 +3,9 @@ All notable changes to tray-anywhere. The format follows [Keep a Changelog](http
 
 ## Unreleased
 
+### Added
+- Dividers in the popup: right-click its background and choose "Add divider", then drag the line to split a section's icons into groups. Right-click a line to remove it.
+
 ## 0.2.0 - 2026-12-07
 
 ### Added

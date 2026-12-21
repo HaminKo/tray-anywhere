@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Windows.Forms;
 using static GuiTest.Checks;
@@ -13,7 +14,8 @@ namespace GuiTest;
 
 // The screenshots (dotnet run --project src/GuiTest -- screenshots): on each secondary
 // monitor the right-click menu by its floating button, the settings window, the grid
-// with its button as a click on the button shows it, and the output devices' menu by the
+// with its button as a click on the button shows it (a divider at the top of each
+// section), and the output devices' menu by the
 // grid's arrow, one PNG each per monitor in the
 // test's temp folder, for Claude to look at after a change to the look. Like the test, it works the app through messages, not
 // the real mouse.
@@ -34,6 +36,10 @@ internal static class Screenshots
             looks[Program.Key(monitors[^1])] = new Look("Accent", "Large", OnTop: true);
         }
         Program.WriteSettings(settingsPath, new(new(), new(), looks));
+        // A divider at the top of each section, so the grid's picture shows one (To do 32).
+        // At the top, as the test doesn't know the icons' keys to put one between them.
+        Program.WriteSetting(settingsPath, "PinnedOrder", new JsonArray("|divider|1"));
+        Program.WriteSetting(settingsPath, "OverflowOrder", new JsonArray("|divider|1"));
         foreach (var monitor in monitors)
         {
             TakeSettings(folder, settingsPath, monitor);

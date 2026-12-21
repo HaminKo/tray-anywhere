@@ -82,11 +82,16 @@ internal sealed class TestedApp : IDisposable
     public AppWindow? SettingsWindow() => TopWindows(new PropertyCondition(AutomationElement.AutomationIdProperty, "Settings")).FirstOrDefault();
 
     // The grid's tiles in their order: the Pinned ones, then the Overflow ones. Its
-    // settings gear is a button too, and left out.
+    // settings gear and its dividers are buttons too, and left out.
     public static List<AppWindow> Tiles(AppWindow grid) =>
         Find(grid.Element, TreeScope.Children, new AndCondition(
             new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button),
-            new NotCondition(new PropertyCondition(AutomationElement.AutomationIdProperty, "Gear"))));
+            new NotCondition(new PropertyCondition(AutomationElement.AutomationIdProperty, "Gear")),
+            new NotCondition(new PropertyCondition(AutomationElement.AutomationIdProperty, "Divider"))));
+
+    // The grid's dividers, in their order.
+    public static List<AppWindow> Dividers(AppWindow grid) =>
+        Find(grid.Element, TreeScope.Children, new PropertyCondition(AutomationElement.AutomationIdProperty, "Divider"));
 
     // The right-click menus the app has open: one at most.
     public List<AppWindow> Menus() => TopWindows(new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Menu));

@@ -109,7 +109,7 @@ internal sealed class App : ApplicationContext
             // on a monitor without a button (by default the main one) does the grid keep a
             // place of its own, where it was last dragged.
             var button = ButtonOf(monitor);
-            grid = new GridForm(Sorted(state), monitor, button == null ? settings.GridPlace(monitor) : null, button, NewMenu(monitor));
+            grid = new GridForm(Arranged(state), monitor, button == null ? settings.GridPlace(monitor) : null, button, NewGridMenu(monitor));
             grid.FormClosed += (_, _) => ForgetGrid();
             grid.IconClicked += ClickIcon;
             // The gear: the settings window, and the grid closes, as with its X: it is always
@@ -122,7 +122,7 @@ internal sealed class App : ApplicationContext
                 grid?.Close();
             };
             // Saved with the keys of icons that aren't there now, at their places.
-            grid.Reordered += (section, items) => settings.SetOrder(section, IconOrder.Merge(items, settings.OrderOf(section)));
+            grid.Reordered += (section, keys) => settings.SetOrder(section, IconOrder.Merge(keys, settings.OrderOf(section)));
             grid.Dragged += place =>
             {
                 if (button == null)
@@ -325,18 +325,22 @@ internal sealed class App : ApplicationContext
         var state = await reader.ReadAsync(openIfMissing: false);
         // The grid may have closed during the read. Sorted now, not before the read: the
         // user may have dragged an icon meanwhile.
-        grid?.ShowState(Sorted(state));
+        grid?.ShowState(Arranged(state));
     }
 
-    // A read in the order the user dragged the icons into, in each section.
-    private TrayState Sorted(TrayState state) => state with
-    {
-        Pinned = IconOrder.Sort(state.Pinned, settings.PinnedOrder),
-        Overflow = IconOrder.Sort(state.Overflow, settings.OverflowOrder),
-    };
+    // A read in the order the user dragged the icons into, in each section, with the
+    // dividers the user added.
+    private GridContent Arranged(TrayState state) => new(
+        IconOrder.Arrange(state.Pinned, settings.PinnedOrder),
+        IconOrder.Arrange(state.Overflow, settings.OverflowOrder),
+        state.Problem);
 
     // The right-click menu of a button or of the grid on this monitor.
     private ContextMenuStrip NewMenu(Screen monitor) => AppMenu.Create(() => OpenSettings(monitor), ResetIconOrder);
+
+    // The grid's right-click menu: the same, with "Add divider". Only this grid has it open.
+    private ContextMenuStrip NewGridMenu(Screen monitor) =>
+        AppMenu.Create(() => OpenSettings(monitor), ResetIconOrder, () => grid?.AddDivider());
 
     // "Settings...": the settings window in the middle of this monitor. One at a time: open
     // here, it comes to the front, showing the settings as they are now; open on another

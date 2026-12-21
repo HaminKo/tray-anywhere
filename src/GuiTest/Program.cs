@@ -121,6 +121,7 @@ internal static class Program
                 WriteSettings(settingsPath, new(new() { [Key(first)] = ToOffset(first, savedPlace) }, new(), new()));
                 var (draggedPlace, draggedIcon) = FirstRun(settingsPath, monitors, savedPlace);
                 IconOrderAfterRestart(settingsPath, monitors[0], draggedIcon);
+                DividersInGrid(settingsPath, monitors[0]);
                 AfterRestart(settingsPath, monitors, draggedPlace);
                 SettingsWindow(settingsPath, monitors);
                 ButtonsInSettings(settingsPath, monitors);
@@ -215,6 +216,100 @@ internal static class Program
         var grid = WaitForGrid(app, monitor, "the button opens the grid");
         WaitUntil($"the test's icon is {dragged.PlaceName} in {dragged.Section}, where it was dragged before the restart",
             () => IsTestIconAt(grid, dragged), seconds: 15, found: () => string.Join(", ", SectionTiles(grid, dragged.Section).Select(tile => tile.Name)));
+    }
+
+    // Dividers (To do 32), in a copy of the app of its own, started with a divider at the
+    // top of Overflow in settings.json: it shows across the grid above the first icon;
+    // dragged to the gap after the first icon, it goes there: the second icon starts a new
+    // row under it, and its key is second in the saved order; then down from the middle of
+    // a row, to the gap after the third icon. "Add divider" in the grid's
+    // menu and "Remove divider" in the divider's are tried: their menus open from the
+    // test's message only while the app has the front, which neither it nor the test could
+    // give it on the owner's PC (docs/research/gui-testing.md); without the menu, they are
+    // skipped (the user's test). AfterRestart's Reset icon order then empties the order.
+    private static void DividersInGrid(string settingsPath, Screen monitor)
+    {
+        WriteSetting(settingsPath, "OverflowOrder", new JsonArray("|divider|1"));
+        using var app = new TestedApp(settingsPath);
+        var button = WaitFor($"the app starts again, with its button on {Key(monitor)}", () => app.Buttons().Find(b => IsOn(b, monitor)));
+        button.Click();
+        var grid = WaitForGrid(app, monitor, "the button opens the grid");
+        var tiles = SectionTiles(grid, "Overflow");
+        if (tiles.Count < 2)
+        {
+            Skipped($"dividers: Overflow has {tiles.Count} icons");
+            return;
+        }
+        var first = tiles[0].Bounds;
+        var divider = WaitFor("it shows the divider from settings.json", () => TestedApp.Dividers(grid).FirstOrDefault());
+        var d = divider.Bounds;
+        Check(d.Bottom <= first.Top && d.Left <= first.Left && d.Right >= tiles[Math.Min(tiles.Count, 4) - 1].Bounds.Right,
+            "across the grid, above Overflow's first icon", $"it is at {d}, the first icon at {first}");
+        divider = DragDivider(grid, divider, first, 1, settingsPath, "the first icon");
+        // Down from the middle of a row: to the gap after the third icon, which now shows in
+        // the row under the divider. The icons hold still while it moves, so it lands there.
+        if (tiles.Count < 4)
+        {
+            Skipped($"a drag of the divider down from the middle of a row: Overflow has {tiles.Count} icons");
+        }
+        else
+        {
+            divider = DragDivider(grid, divider, SectionTiles(grid, "Overflow")[2].Bounds, 3, settingsPath, "the third icon, down from the middle of a row");
+        }
+        // The section's title, on the grid's background, just above its first row.
+        var title = SectionTiles(grid, "Overflow")[0].Bounds;
+        grid.RightClickAt(new Point(title.X + Px(monitor, 8), title.Y - Px(monitor, 12)));
+        TryMenuItem(app, "Add divider", "a click on it adds a second divider at the end of Overflow",
+            () => TestedApp.Dividers(grid).Count == 2 && SavedOrder(settingsPath, "Overflow") is [.., "|divider|2"]);
+        divider.RightClick();
+        TryMenuItem(app, "Remove divider", "a click on it takes the first divider away, from settings.json too",
+            () => !TestedApp.Dividers(grid).Any(dv => dv.Handle == divider.Handle) && !SavedOrder(settingsPath, "Overflow").Contains("|divider|1"));
+    }
+
+    // Drags Overflow's divider to the right edge of the icon at this place on screen, mid-row:
+    // it lands after that icon (count: the icons before it then), the next icon starts a new
+    // row under it, and its key comes right after theirs in the saved order. Returns the
+    // divider found again: a drop that adds a row lays the grid out anew, with new windows.
+    private static AppWindow DragDivider(AppWindow grid, AppWindow divider, Rectangle icon, int count, string settingsPath, string what)
+    {
+        divider.MouseDrag(new Point(icon.Right, icon.Y + icon.Height / 2));
+        WaitUntil($"a drag to the gap after {what} puts it there: the next icon starts a new row under it", () =>
+        {
+            var now = SectionTiles(grid, "Overflow");
+            if (TestedApp.Dividers(grid).FirstOrDefault() is not { } line || now.Count <= count)
+            {
+                return false;
+            }
+            var d = line.Bounds;
+            return d.Top >= now[count - 1].Bounds.Bottom && now[count].Bounds.Top >= d.Bottom && now[count].Bounds.Left == now[0].Bounds.Left;
+        }, found: () => $"the divider at {TestedApp.Dividers(grid).FirstOrDefault()?.Bounds}, the icons at " + string.Join(", ", SectionTiles(grid, "Overflow").Take(count + 1).Select(t => t.Bounds)));
+        WaitUntil($"settings.json has it after {count} icon(s) in Overflow's order", () => SavedOrder(settingsPath, "Overflow").IndexOf("|divider|1") == count,
+            found: () => string.Join(", ", SavedOrder(settingsPath, "Overflow")));
+        // The drop can add a row: the grid grows, and the volume row stays under the icons.
+        WaitUntil("the grid makes room for its rows: every icon is above the volume row", () =>
+            grid.ControlWithId("VolumeRow") is { } row && TestedApp.Tiles(grid).All(t => t.Bounds.Bottom <= (int)row.Current.BoundingRectangle.Top),
+            found: () => $"the volume row at {grid.ControlWithId("VolumeRow")?.Current.BoundingRectangle}, the last icon at {TestedApp.Tiles(grid).LastOrDefault()?.Bounds}");
+        return WaitFor("the divider is there", () => TestedApp.Dividers(grid).FirstOrDefault());
+    }
+
+    // After a right click: if the app's menu opens with this item, a click on it, and the
+    // check; if no menu opens, skipped (see DividersInGrid).
+    private static void TryMenuItem(TestedApp app, string name, string what, Func<bool> done)
+    {
+        var watch = Stopwatch.StartNew();
+        AutomationElement? item = null;
+        while (item == null && watch.Elapsed.TotalSeconds < 2)
+        {
+            item = app.MenuItem(name);
+            System.Threading.Thread.Sleep(50);
+        }
+        if (item == null)
+        {
+            Skipped($"{name}: its menu didn't open from the test's message (the app doesn't have the front)");
+            return;
+        }
+        AppWindow.Invoke(item);
+        WaitUntil($"{name}: {what}", done);
     }
 
     // A notification popup goes to the monitor the mouse is on. The test's own tray icon
@@ -623,7 +718,7 @@ internal static class Program
     // no order saved: HotkeyInSettings checks that. Ended by the test.
     private static void ResetOrderInSettings(string settingsPath, List<Screen> monitors)
     {
-        WriteSetting(settingsPath, "PinnedOrder", new JsonArray("tray-anywhere-gui-test.exe"));
+        WriteSetting(settingsPath, "PinnedOrder", new JsonArray("tray-anywhere-gui-test.exe", "|divider|1"));
         using var app = new TestedApp(settingsPath);
         var window = OpenSettingsWindow(app, MouseMonitor(monitors));
         var reset = ControlNamed(window, "Reset icon order");
@@ -1402,11 +1497,21 @@ internal static class Program
         WriteSetting(path, "Hotkey", new JsonObject { ["Modifiers"] = modifiers, ["Key"] = key });
 
     // Writes one setting into settings.json and keeps the rest of the file.
-    private static void WriteSetting(string path, string name, JsonNode value)
+    internal static void WriteSetting(string path, string name, JsonNode value)
     {
         var file = JsonNode.Parse(File.ReadAllText(path)) ?? throw new CheckFailed("settings.json holds null");
         file[name] = value;
         File.WriteAllText(path, file.ToJsonString());
+    }
+
+    // The icon order settings.json keeps for a section ("Pinned" or "Overflow"); empty if
+    // the file has none.
+    private static List<string> SavedOrder(string path, string section)
+    {
+        using var file = JsonDocument.Parse(File.ReadAllText(path));
+        return file.RootElement.TryGetProperty(section + "Order", out var keys)
+            ? keys.EnumerateArray().Select(key => key.GetString() ?? "").ToList()
+            : [];
     }
 
     // The number of keys in the icon order settings.json keeps for both sections. A list

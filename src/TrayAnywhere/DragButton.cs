@@ -6,8 +6,8 @@ namespace TrayAnywhere;
 
 // A button in the grid that the user can drag to another place: pressed and moved, it
 // follows the mouse within the grid (DragMoved), and the release drops it (Dropped)
-// instead of clicking. The grid's icon tiles (IconTile) are ones; the grid decides where
-// a dragged one lands.
+// instead of clicking. The grid's icon tiles (IconTile) and dividers (Divider) are ones;
+// the grid decides where a dragged one lands.
 internal class DragButton : Button
 {
     // The user drags the button: it has just moved with the mouse.
@@ -25,6 +25,13 @@ internal class DragButton : Button
 
     // True once the press has moved far enough to be a drag.
     protected bool Dragging { get; private set; }
+
+    // False for a button that moves only up and down while dragged (a divider).
+    protected virtual bool MovesSideways => true;
+
+    // Where the mouse is in the grid during a drag, for a button that doesn't move with it
+    // sideways (a divider): its place depends on the mouse, not on the button.
+    public Point Pointer { get; private set; }
 
     protected override void OnMouseDown(MouseEventArgs e)
     {
@@ -61,10 +68,12 @@ internal class DragButton : Button
             // In front of the other buttons while it passes over them.
             BringToFront();
         }
+        Pointer = new Point(Left + e.X, Top + e.Y);
         // The press point under the mouse again, the whole button inside the grid.
         var area = Parent!.ClientSize;
         var place = Location + moved;
-        Location = new Point(Math.Clamp(place.X, 0, area.Width - Width), Math.Clamp(place.Y, 0, area.Height - Height));
+        var x = MovesSideways ? Math.Clamp(place.X, 0, area.Width - Width) : Left;
+        Location = new Point(x, Math.Clamp(place.Y, 0, area.Height - Height));
         DragMoved?.Invoke();
     }
 

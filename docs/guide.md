@@ -9,6 +9,8 @@ Some apps open their menu on the main monitor, at the place of their icon in the
 
 Drag an icon to another place within its section to change the popup's order; it keeps that order, and "Reset icon order" in the right-click menu or the settings window brings back Windows' order.
 
+To split a section into groups, right-click the popup's background in that section and choose "Add divider": a line appears under its last icons. Drag the line up or down; a short bar shows the gap it will go into, and when you let go the icons after it start a new row. New icons go into the last group. Right-click a line and choose "Remove divider" to take it away; "Reset icon order" removes them all.
+
 While it is open it keeps up with icons that come, go or change. Drag its title bar to move it; it opens there next time.
 
 ## Volume

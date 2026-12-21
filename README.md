@@ -31,7 +31,7 @@ To uninstall, turn Start with Windows off, choose Exit tray-anywhere and delete 
 - **[Settings and Exit](docs/guide.md#the-settings-window):** right-click a floating button or the popup's background, then choose Settings... or Exit tray-anywhere. The settings window holds the hotkey, Start with Windows and each monitor's button.
 - **[Notifications](docs/guide.md#notifications):** while the mouse is on a monitor other than the main one, Windows' notifications show at its bottom right.
 
-More details, such as dragging icons into your own order or using the popup with the keyboard: [docs/guide.md](docs/guide.md).
+More details, such as dragging icons into your own order, dividing them into groups or using the popup with the keyboard: [docs/guide.md](docs/guide.md).
 
 ## Start with Windows
 Right-click a floating button or the popup's background, choose Settings... and tick Start with Windows. Windows now starts tray-anywhere from its folder each time you sign in. Untick it to turn it off. If you move the folder, tick it again from the new place.
