@@ -37,7 +37,8 @@ public static class TrayClicks
     // there it starts at the button's pane (by its window) and takes the child with the
     // button's runtime ID (UI Automation's ID for an element while it exists). A new COM
     // object per click costs little for something done by hand, and it is used only on
-    // the calling thread. Throws InvalidOperationException if it fails, e.g. because the
+    // the calling thread (the button may also be a grandchild: FindByRuntimeId). Throws
+    // InvalidOperationException if it fails, e.g. because the
     // icon is gone.
     public static void RightClick(TrayItem item)
     {
@@ -47,22 +48,35 @@ public static class TrayClicks
         {
             var runtimeId = button.Element.GetRuntimeId();
             var automation = (IUIAutomation)new CUIAutomation();
-            var walker = automation.ControlViewWalker;
-            var child = walker.GetFirstChildElement(automation.ElementFromHandle(button.PaneWindow));
-            while (child != null && !child.GetRuntimeId().SequenceEqual(runtimeId))
-            {
-                child = walker.GetNextSiblingElement(child);
-            }
-            if (child == null)
-            {
-                throw new InvalidOperationException($"Right click on \"{item.Name}\" failed: the icon is no longer in the tray.");
-            }
-            ShowContextMenu(child);
+            var pane = automation.ElementFromHandle(button.PaneWindow);
+            var found = FindByRuntimeId(automation.ControlViewWalker, pane, runtimeId, levels: 2)
+                ?? throw new InvalidOperationException($"Right click on \"{item.Name}\" failed: the icon is no longer in the tray.");
+            ShowContextMenu(found);
         }
         catch (Exception e) when (e is not InvalidOperationException)
         {
             throw ClickFailed("Right", item, e);
         }
+    }
+
+    // The element with this runtime ID among parent's children, down to `levels` levels.
+    // Two, because on newer builds the taskbar's tray buttons are the pane's grandchildren,
+    // inside TaskbarFrame (Taskbar.cs); in the overflow they are its children.
+    private static IUIAutomationElement? FindByRuntimeId(
+        IUIAutomationTreeWalker walker, IUIAutomationElement parent, int[] runtimeId, int levels)
+    {
+        for (var child = walker.GetFirstChildElement(parent); child != null; child = walker.GetNextSiblingElement(child))
+        {
+            if (child.GetRuntimeId().SequenceEqual(runtimeId))
+            {
+                return child;
+            }
+            if (levels > 1 && FindByRuntimeId(walker, child, runtimeId, levels - 1) is { } found)
+            {
+                return found;
+            }
+        }
+        return null;
     }
 
     private static TrayButton ButtonOf(TrayItem item) =>

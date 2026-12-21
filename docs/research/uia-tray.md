@@ -49,7 +49,7 @@ In the same PowerShell process, UI Automation gave the primary taskbar as `0,152
 Method: read-only PowerShell probes (a tree dump that skips the task list, the same read with and without DPI awareness, the read split into timed phases), then TrayDump (C#, .NET 10) on the live taskbar.
 
 ### Where the tray buttons are (measured)
-- Path: `Shell_TrayWnd` → child pane with class `Windows.UI.Input.InputSite.WindowClass` → the tray buttons are that pane's **direct children**, left to right. Read with `FindAll(TreeScope.Children, AutomationId = NotifyItemIcon or SystemTrayIcon)`. Used in src/Tray/Taskbar.cs.
+- Path: `Shell_TrayWnd` → child pane with class `Windows.UI.Input.InputSite.WindowClass` → the tray buttons are that pane's **direct children**, left to right. Read with `FindAll(TreeScope.Children, AutomationId = NotifyItemIcon or SystemTrayIcon)`. Used in src/Tray/Taskbar.cs. **Changed on 2026-12-20 (build 26300.10251):** the buttons are now `TaskbarFrame`'s children; see "2026-12-20: tray buttons inside TaskbarFrame".
 - The same pane also holds `TaskbarFrame` (class `Taskbar.TaskbarFrameAutomationPeer`): Widgets, Start, Search, Task View and the task list buttons. Searching only the pane's direct children never walks into it.
 - Other children of `Shell_TrayWnd`: `TrayNotifyWnd` (the old Win32 tray window, covering the tray area, no UI Automation children) and `ReBarWindow32` → `MSTaskSwWClass` "Running applications". Neither holds tray buttons.
 - 12 buttons here: 3 `NotifyItemIcon` (Session Inbox, one with an empty name, OneDrive) and 9 `SystemTrayIcon` (Show Hidden Icons, two input indicators, Network, Volume, Power, Clock, Notifications, Show Desktop). The tray shows these 12 in the same order (compared with the probe's output, not yet by the owner).
@@ -438,6 +438,25 @@ Owner, during To do 23 step B's test: two Malwarebytes tiles in the grid; a clic
 - TrayDump on the live tray (measured, 2026-12-06 00:19, two Borderless Gaming copies, VLC not running): before, icon 18 "Borderless Gaming" `SamsungMagician.exe (order)` and icon 19 "Samsung Magician" `dotnet.exe (order)`; after, icon 18 `BorderlessGaming.exe (name)`, icon 19 `SamsungMagician.exe (order)`; the other 21 app icons unchanged. Programs: 38 ms before, 39 to 45 ms after (3 warm runs; one cold run right after the build took 446 ms).
 - The VLC case (two copies, Malwarebytes' UID 2 in the gap) wasn't running; read in the code, it takes the same path (not measured; the owner's test). Measured later the same day (01:23): two copies of the installed VLC started by Claude (idle, minimized; closed after), TrayDump of the code before the fix and after it on the same tray. Before: icon 23, the second "VLC media player", `Malwarebytes.exe (order)`, and icons 18 and 19 as above (18 by name, 6 by order). After: icons 22 and 23 both `vlc.exe (name)`, 18 `BorderlessGaming.exe (name)`, 19 `SamsungMagician.exe (order)` (20 by name, 4 by order); the other icons unchanged.
 - Known limits, not seen here (code review): an icon whose name mentions another running program found earlier ("syncing to OneDrive") now takes that program by name, as the forward search already did for one found later; a gap that now gets asked can drop an unnamed icon with a stale UID (To do 9's first known limit), which leaves it the generic picture where the old order pairing gave the second copy a wrong one; a program with two entries (Malwarebytes) running twice gives the second copy the nearer entry's picture, which may be the other icon's.
+
+## 2026-12-20: tray buttons inside TaskbarFrame (build 26300.10251)
+The owner's grid showed only Overflow, with "Taskbar not read: UI Automation found no tray buttons ... under Windows.UI.Input.InputSite.WindowClass"; TrayDump failed the same way. Of two explorer.exe processes, one started 12-18 and one at 2:36 that night (which one runs the taskbar wasn't checked); no Windows update in the event log touched the shell (an Insider build can turn a change on without one; inferred).
+
+### The new tree (measured, control view)
+- `Shell_TrayWnd` → InputSite pane → `TaskbarFrame` → Widgets, Start, Search, Task View, the task list's buttons, **then the tray buttons** (Show Hidden Icons, the app icons, Privacy, input indicators, Network, Volume, Power, Clock, Show Desktop). The pane's only child is `TaskbarFrame`.
+- Same AutomationIds (`NotifyItemIcon`, `SystemTrayIcon`) and classes (`SystemTray.NormalButton` etc.); the app icons still have an `Image` child. `TaskbarFrame` and the buttons have no window of their own (handle 0).
+- `TrayNotifyWnd` and `ReBarWindow32` are unchanged. The overflow window's pane still holds its buttons directly.
+
+### In the code
+- src/Tray/Taskbar.cs: `TrayButtonsParent` reads the pane's children if any is a tray button (the old layout), else `TaskbarFrame`'s. The arrow is looked for there too. `ReadButtons` gets the pane's window separately, as `TaskbarFrame` has none.
+- src/Tray/TrayClicks.cs: the right click's COM search for the button by runtime ID now looks two levels below the pane.
+- Result: TrayDump lists 11 taskbar buttons and 23 overflow icons (exit 0); the GUI test passes (2 pinned, 23 overflow). Right clicks on a real taskbar icon: in the owner's test list.
+
+### Why some overflow pictures differ from the flyout (measured, same day)
+The owner compared the grid with the open flyout: NVIDIA without its icon, Little Big Mouse missing, Discord without its dot, also Windows Security's warning (live: green check) and OBS without its red recording dot.
+- Discord, Windows Security, OBS: the stored snapshot is the icon's first picture ("The snapshot is the icon's first picture" above); no live picture without opening the flyout (To do 12). Known limitation.
+- Little Big Mouse (`LittleBigMouse.Ui.Avalonia.exe`): matched right (by order), but its `IconSnapshot` is a 112-byte 32x32 PNG with nothing in it (fully transparent), so its tile looks empty.
+- NVIDIA ("NVIDIA GeForce RTX 4090 Laptop GPU ..."): no program found, so the generic picture. `NVDisplay.Container.exe` runs twice, in session 0 and in the owner's session 1, both as SYSTEM: `QueryFullProcessImageName` with `PROCESS_QUERY_LIMITED_INFORMATION` fails for both from a normal user, so `IconOwners.RunningPrograms` doesn't list it and none of its entries is a candidate. Its entries: 3 for `NVDisplay.Container.exe` (two driver-store folders, `nvlt.inf_…` and `nvlti.inf_…`; one with UID 1051 and first tooltip "NVIDIA Settings", a 128x128 NVIDIA logo; two with a GUID, 16x16 GPU-activity grids) and 1 for `nvcontainer.exe` (GUID, 16x16 grid). The process name (`NVDisplay.Container`) can still be read without rights.
 
 ## Open questions for the spike (To do 2)
 - Overflow, step B: answered in "Spike step B". The hidden list is live; it doesn't exist after an Explorer start until the flyout opens once; its order matched the open flyout (owner, 2026-11-14).

@@ -19,9 +19,12 @@ namespace Tray;
 public static class Taskbar
 {
     // A XAML pane: inside the primary taskbar's window, and inside the overflow window.
-    // The tray buttons are its direct children. On the taskbar the task list is one
-    // level deeper (inside TaskbarFrame), so searching only the direct children skips it.
+    // In the overflow the tray buttons are its direct children. On the taskbar they were
+    // too, beside TaskbarFrame (Start and the task list); since 2026-12-20 (build
+    // 26300.10251) they are TaskbarFrame's children, after the task list (measured).
+    // Searching only direct children skips the task list's buttons either way.
     private const string TrayPaneClass = "Windows.UI.Input.InputSite.WindowClass";
+    private const string TaskbarFrameId = "TaskbarFrame";
 
     // The overflow flyout (behind the "Show Hidden Icons" arrow) is its own top-level
     // window. Explorer creates it the first time the flyout opens; from then on it exists
@@ -52,7 +55,9 @@ public static class Taskbar
     {
         var taskbar = FindTaskbar();
         using var picture = DrawWindow(taskbar, out var pictureBounds);
-        var items = ReadButtons(FindTrayPane(taskbar), TrayItemKind.Pinned, picture, pictureBounds);
+        var pane = FindTrayPane(taskbar);
+        var items = ReadButtons(
+            TrayButtonsParent(pane), WindowOf(pane), TrayItemKind.Pinned, picture, pictureBounds);
 
         // The clock and Show Desktop are always there, so none at all means the tree changed.
         if (items.Count == 0)
@@ -109,7 +114,8 @@ public static class Taskbar
 
         // No buttons is fine: every icon may be shown on the taskbar. No pictures: the
         // window is hidden, so there is nothing to draw.
-        return ReadButtons(AutomationElement.FromHandle(paneWindow), TrayItemKind.Overflow, null, Rectangle.Empty);
+        return ReadButtons(
+            AutomationElement.FromHandle(paneWindow), paneWindow, TrayItemKind.Overflow, null, Rectangle.Empty);
     }
 
     // The primary taskbar's window.
@@ -123,11 +129,28 @@ public static class Taskbar
             ?? throw new InvalidOperationException($"UI Automation found no {TrayPaneClass} under Shell_TrayWnd.");
     }
 
+    // The element whose direct children are the taskbar's tray buttons: the pane, or
+    // TaskbarFrame inside it on newer builds (see TrayPaneClass). The pane wins while it
+    // holds any, so the older layout still reads.
+    private static AutomationElement TrayButtonsParent(AutomationElement pane)
+    {
+        if (pane.FindFirst(TreeScope.Children, IsTrayButton) != null)
+        {
+            return pane;
+        }
+        var isFrame = new PropertyCondition(AutomationElement.AutomationIdProperty, TaskbarFrameId);
+        return pane.FindFirst(TreeScope.Children, isFrame) ?? pane;
+    }
+
+    // The window an element belongs to. TaskbarFrame and the buttons have none of their own
+    // (0), so this is asked of the pane.
+    private static IntPtr WindowOf(AutomationElement pane) => new(pane.Current.NativeWindowHandle);
+
     // The overflow arrow on the primary taskbar, found by its name; null if there is none.
     private static AutomationElement? FindArrow()
     {
         var isArrow = new PropertyCondition(AutomationElement.NameProperty, OverflowArrowName);
-        return FindTrayPane(FindTaskbar()).FindFirst(TreeScope.Children, isArrow);
+        return TrayButtonsParent(FindTrayPane(FindTaskbar())).FindFirst(TreeScope.Children, isArrow);
     }
 
     // Whether Settings' "Hidden icon menu" switch is off. A missing value (a Windows
@@ -164,17 +187,19 @@ public static class Taskbar
             $"Invoked \"{OverflowArrowName}\", but no {OverflowWindowClass} showed within 3 s.");
     }
 
-    // Reads the tray buttons that are the pane's direct children, in order. App icons
-    // get appIconKind and, if a picture of the window is given, their part of it;
+    // App icons and Windows' own tray buttons, by their AutomationId.
+    private static readonly OrCondition IsTrayButton = new(
+        new PropertyCondition(AutomationElement.AutomationIdProperty, AppIconId),
+        new PropertyCondition(AutomationElement.AutomationIdProperty, SystemIconId));
+
+    // Reads the tray buttons that are parent's direct children, in order. paneWindow: the
+    // pane's own window (TrayPaneClass), where a right click starts looking for the button.
+    // App icons get appIconKind and, if a picture of the window is given, their part of it;
     // Windows' own buttons get System.
     private static List<TrayItem> ReadButtons(
-        AutomationElement pane, TrayItemKind appIconKind, Bitmap? windowPicture, Rectangle windowBounds)
+        AutomationElement parent, IntPtr paneWindow, TrayItemKind appIconKind, Bitmap? windowPicture, Rectangle windowBounds)
     {
-        var isAppIcon = new PropertyCondition(AutomationElement.AutomationIdProperty, AppIconId);
-        var isSystemIcon = new PropertyCondition(AutomationElement.AutomationIdProperty, SystemIconId);
-        var buttons = pane.FindAll(TreeScope.Children, new OrCondition(isAppIcon, isSystemIcon));
-        // The pane is a window of its own (TrayPaneClass), on the taskbar and in the overflow.
-        var paneWindow = new IntPtr(pane.Current.NativeWindowHandle);
+        var buttons = parent.FindAll(TreeScope.Children, IsTrayButton);
 
         var items = new List<TrayItem>();
         foreach (AutomationElement button in buttons)
