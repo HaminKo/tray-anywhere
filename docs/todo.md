@@ -1,17 +1,17 @@
 ## Where we are
-- Now: To do 31 (search the grid)
+- Now: No to-dos open (Someday: To do 34)
 - Next: (Bugs me is empty)
-- Updated: 2026-12-20
+- Updated: 2026-12-22
 
 ## To do
-Next number: 34. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
+Next number: 35. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
-- To do 31: Search the grid's icons (medium; user 2026-12-20): docs/todo/31-search.md
 
 ### Bugs me
 
 ### Someday
+- To do 34: An old NVIDIA driver entry still counts as running (small; code review 2026-12-22): docs/todo/34-old-driver-entries.md
 
 ## Later, only if the user asks
 

@@ -11,6 +11,8 @@ Drag an icon to another place within its section to change the popup's order; it
 
 To split a section into groups, right-click the popup's background in that section and choose "Add divider": a line appears under its last icons. Drag the line up or down; a short bar shows the gap it will go into, and when you let go the icons after it start a new row. New icons go into the last group. Right-click a line and choose "Remove divider" to take it away; "Reset icon order" removes them all.
 
+To find an icon, just start typing part of its name (or its program's file name without .exe, such as steam) while the popup is open: the letters go into the search box at its top, and only the icons that match stay. Enter clicks the first of them. Escape clears the box; Escape again closes the popup. While you search, the popup keeps its size, the divider lines are hidden and icons can't be dragged.
+
 While it is open it keeps up with icons that come, go or change. Drag its title bar to move it; it opens there next time.
 
 ## Volume
@@ -21,7 +23,7 @@ A change made elsewhere, with the keyboard's volume keys or in Windows, shows in
 To pick the sound device, click the arrow (`>`) at the right end of the row. A menu lists the devices Windows can play on now (turned on and plugged in), with Windows' names, the current one ticked. Click one and the sound moves there, calls in apps like Teams or Discord too; the slider then shows that device's volume. Point at the arrow to see which device plays now. Picking a device uses a part of Windows that Microsoft doesn't document: if a Windows update breaks it, a note at the arrow says Windows didn't switch, and the sound stays where it was.
 
 ## Using the popup with the keyboard
-In the popup, Tab and the arrow keys move between icons, Enter clicks the icon, and the menu key (or Shift+F10) right-clicks it.
+In the popup, Tab and the arrow keys move between icons, Enter clicks the icon, and the menu key (or Shift+F10) right-clicks it. A letter or digit starts a search (see [The popup](#the-popup)); in the search box, Down or Tab moves to the first icon that matches.
 
 ## The floating buttons
 Each monitor other than the main one also gets a small button with an arrow, just above the clock. Click it to open or close the popup where the arrow points. The button and the popup stay together: drag either one and the other comes along.

@@ -15,7 +15,7 @@ namespace GuiTest;
 // The screenshots (dotnet run --project src/GuiTest -- screenshots): on each secondary
 // monitor the right-click menu by its floating button, the settings window, the grid
 // with its button as a click on the button shows it (a divider at the top of each
-// section), and the output devices' menu by the
+// section), the grid with a search on, and the output devices' menu by the
 // grid's arrow, one PNG each per monitor in the
 // test's temp folder, for Claude to look at after a change to the look. Like the test, it works the app through messages, not
 // the real mouse.
@@ -63,6 +63,7 @@ internal static class Screenshots
             SendMessage(grid.Handle, WmNcActivate, IntPtr.Zero, IntPtr.Zero);
             Thread.Sleep(200);
             TakeOne(Path.Combine(folder, $"grid-{name}.png"), grid, button);
+            TakeSearch(folder, name, grid, button);
             if (SoundLevel.Outputs() == null)
             {
                 // The arrow is greyed then (code review).
@@ -79,6 +80,29 @@ internal static class Screenshots
             menu.PressEscape();
             WaitUntil("Escape closes it", () => !menu.IsOpen);
         }
+    }
+
+    // The grid with a search on (To do 31): the first three letters of its last tile's name
+    // typed, the first one to the grid and the rest into the search box, which then has
+    // the focus; Escape clears it again.
+    private static void TakeSearch(string folder, string name, AppWindow grid, AppWindow button)
+    {
+        var text = new string(TestedApp.Tiles(grid)[^1].Name.TakeWhile(char.IsLetterOrDigit).Take(3).ToArray());
+        if (text == "")
+        {
+            Skipped($"grid-search-{name}.png: the last tile's name starts with no letter or digit");
+            return;
+        }
+        var box = new AppWindow(WaitFor("the grid's search box", () => grid.ControlWithId("Search")));
+        grid.Type(text[..1]);
+        Thread.Sleep(200);
+        box.Type(text[1..]);
+        Thread.Sleep(500);
+        SendMessage(grid.Handle, WmNcActivate, IntPtr.Zero, IntPtr.Zero);
+        Thread.Sleep(200);
+        TakeOne(Path.Combine(folder, $"grid-search-{name}.png"), grid, button);
+        grid.PressEscape();
+        Thread.Sleep(500);
     }
 
     // The right-click menu of this monitor's button, and the settings window as the menu's

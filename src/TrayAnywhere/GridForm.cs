@@ -14,8 +14,8 @@ namespace TrayAnywhere;
 // the hotkey, its floating button or its settings gear closes it, and can be dragged by
 // its title bar within its monitor (owner's choice). Its tiles can be dragged into another
 // order within their section, and dividers added there split them into groups; App saves
-// that order and sorts each read by it. Under the
-// icons, a volume row (VolumeRow). A new grid is made each time it opens, laid out at the
+// that order and sorts each read by it. Typing in it filters the icons (the search box at
+// its top). Under the icons, a volume row (VolumeRow). A new grid is made each time it opens, laid out at the
 // scale of the monitor it opens on.
 internal sealed class GridForm : Form
 {
@@ -42,6 +42,8 @@ internal sealed class GridForm : Form
     // stops this far from the grid's sides.
     private const int DividerHeight = 12;
     private const int DividerInset = 6;
+    // Between the search box and the gear at its right.
+    private const int SearchGap = 4;
 
     // Dark, like the taskbar here: its icon pictures carry its dark background (owner's choice).
     private static readonly Color Background = Color.FromArgb(32, 32, 32);
@@ -49,6 +51,7 @@ internal sealed class GridForm : Form
     private static readonly Color ProblemColor = Color.FromArgb(160, 160, 160);
     private static readonly Color HoverBorder = Color.FromArgb(110, 110, 110);
     private static readonly Color DividerColor = Color.FromArgb(80, 80, 80);
+    private static readonly Color SearchBackground = Color.FromArgb(45, 45, 45);
 
     // The scaling of the grid's monitor: 1.5 at 150 %.
     private readonly float scale;
@@ -58,6 +61,13 @@ internal sealed class GridForm : Form
     // At the right end of the first line, just under the title bar's X. Windows draws that
     // title bar, so the gear can't go beside the X (To do 19).
     private readonly Button gear;
+    // On the first line, left of the gear: while it holds text, only the icons that match
+    // show, without dividers, and they can't be dragged (To do 31). Made once, like the gear,
+    // so a layout doesn't take the text or the focus away.
+    private readonly TextBox search;
+    // While a search is on, the grid keeps the height it had without one, so it doesn't
+    // jump under the mouse (owner's choice): where its volume row was then.
+    private int unfilteredVolumeTop;
     // At the bottom: the speaker, the volume slider and the level. Made once, like the gear,
     // and only placed at each layout, so a refresh can't drop the slider in mid-drag.
     private readonly VolumeRow volume;
@@ -122,6 +132,9 @@ internal sealed class GridForm : Form
         // not scale them again.
         AutoScaleMode = AutoScaleMode.None;
         BackColor = Background;
+        // The grid sees typed letters first, so they reach the search box from any tile
+        // (OnKeyPress).
+        KeyPreview = true;
 
         // A right click on the grid's background: the app's menu (AppMenu). Right
         // clicks on tiles don't open it (see IconTile).
@@ -143,6 +156,23 @@ internal sealed class GridForm : Form
         IconTile.UseFlatLook(gear, Background, HoverBorder, Math.Max(1, Px(1)));
         gear.Click += (_, _) => SettingsClicked?.Invoke();
         Controls.Add(gear);
+
+        // Its font is set in OnLoad, as the gear's.
+        search = new TextBox
+        {
+            // Its AutomationId and its name in UI Automation (screen readers, the GUI test).
+            Name = "Search",
+            AccessibleName = "Search icons",
+            PlaceholderText = "Search",
+            BorderStyle = BorderStyle.FixedSingle,
+            BackColor = SearchBackground,
+            ForeColor = TitleColor,
+            // Not reached with Tab, so the grid still opens with the focus on its first icon;
+            // typing reaches it anyway.
+            TabStop = false,
+        };
+        search.TextChanged += (_, _) => ShowAnew(shown);
+        Controls.Add(search);
 
         volume = new VolumeRow(scale, textFont, gearFont, Background, TitleColor, HoverBorder)
         {
@@ -197,6 +227,8 @@ internal sealed class GridForm : Form
         base.OnLoad(e);
         Location = Place();
         gear.Font = gearFont;
+        search.Font = textFont;
+        PlaceSearch();
         volume.ApplyFonts();
         ClientSize = contentSize;
         Location = Place();
@@ -214,12 +246,17 @@ internal sealed class GridForm : Form
         {
             return;
         }
-        if (!SameShape(content.Pinned, shown.Pinned) || !SameShape(content.Overflow, shown.Overflow) || content.Problem != shown.Problem)
+        // During a search, what shows can change though the read has the same shape: a
+        // changed tooltip can make another icon match.
+        var view = Filtered(content);
+        var old = Filtered(shown);
+        if (!SameShape(content.Pinned, shown.Pinned) || !SameShape(content.Overflow, shown.Overflow)
+            || !SameShape(view.Pinned, old.Pinned) || !SameShape(view.Overflow, old.Overflow) || content.Problem != shown.Problem)
         {
             ShowAnew(content);
             return;
         }
-        var items = content.Pinned.Concat(content.Overflow).Where(entry => !entry.IsDivider).ToList();
+        var items = view.Pinned.Concat(view.Overflow).Where(entry => !entry.IsDivider).ToList();
         var tiles = AllTiles();
         for (var i = 0; i < tiles.Count; i++)
         {
@@ -247,14 +284,21 @@ internal sealed class GridForm : Form
 
     // "Add divider" in the grid's right-click menu: a divider at the end of the section
     // under the click (the first if the click was above both), which the user then drags
-    // to its place.
+    // to its place. It ends a search first: dividers are hidden during one.
     public void AddDivider()
     {
-        if (IsDisposed || sections.Count == 0)
+        if (IsDisposed)
         {
             return;
         }
-        var section = sections.LastOrDefault(s => s.Top - Px(TitleHeight) <= menuClick.Y) ?? sections[0];
+        var kind = (sections.LastOrDefault(s => s.Top - Px(TitleHeight) <= menuClick.Y) ?? sections.FirstOrDefault())?.Kind;
+        // Laid out again with every icon; with no match there was no section under the click.
+        search.Clear();
+        if (sections.Count == 0)
+        {
+            return;
+        }
+        var section = sections.FirstOrDefault(s => s.Kind == kind) ?? sections[0];
         var entries = Entries(section);
         entries.Add(new GridEntry(IconOrder.NewDivider(entries.Select(entry => entry.Key)), null));
         Change(section, entries);
@@ -435,28 +479,41 @@ internal sealed class GridForm : Form
         sections.Clear();
         captions.Clear();
         shown = content;
+        var view = Filtered(content);
 
+        // The columns from all icons, so a search keeps the grid's width.
         var pinnedCount = content.Pinned.Count(entry => !entry.IsDivider);
         var overflowCount = content.Overflow.Count(entry => !entry.IsDivider);
         columns = Math.Clamp(Math.Max(pinnedCount, overflowCount), MinColumns, MaxColumns);
         var top = Px(EdgeSpace);
-        // The gear on the first line, right-aligned with the tiles. Its tooltip again here:
-        // RemoveAll above took it too.
+        // The first line: the search box, and the gear right-aligned with the tiles. The
+        // gear's tooltip again here: RemoveAll above took it too.
         var gearSize = Px(TitleHeight);
         gear.Bounds = new Rectangle(Px(EdgeSpace) + columns * Px(TileSize) - gearSize, top, gearSize, gearSize);
         toolTip.SetToolTip(gear, "Settings");
-        top = AddSection("Pinned", TrayItemKind.Pinned, content.Pinned, top);
-        top = AddSection("Overflow", TrayItemKind.Overflow, content.Overflow, top);
-        var noIcons = pinnedCount == 0 && overflowCount == 0;
+        search.Bounds = new Rectangle(Px(EdgeSpace), top, gear.Left - Px(SearchGap) - Px(EdgeSpace), search.Height);
+        PlaceSearch();
+        top += gearSize;
+        top = AddSection("Pinned", TrayItemKind.Pinned, view.Pinned, top);
+        top = AddSection("Overflow", TrayItemKind.Overflow, view.Overflow, top);
+        var noIcons = view.Pinned.All(entry => entry.IsDivider) && view.Overflow.All(entry => entry.IsDivider);
+        var problem = content.Problem;
         if (noIcons)
         {
-            // No section title: the gear has the first line to itself, above the problem line.
-            top += gearSize;
+            problem = !Searching ? problem ?? "No tray icons found."
+                : problem == null ? "No icons match." : "No icons match. " + problem;
         }
-        var problem = content.Problem ?? (noIcons ? "No tray icons found." : null);
         if (problem != null)
         {
             top = AddProblem(problem, top);
+        }
+        if (Searching)
+        {
+            top = Math.Max(top, unfilteredVolumeTop);
+        }
+        else
+        {
+            unfilteredVolumeTop = top;
         }
         volume.Bounds = new Rectangle(Px(EdgeSpace), top, columns * Px(TileSize), Px(VolumeRow.RowHeight));
         top = volume.Bottom;
@@ -501,6 +558,8 @@ internal sealed class GridForm : Form
             // The section ("Pinned" or "Overflow") as the tile's AutomationId in UI
             // Automation, for the GUI test.
             Name = title,
+            // Not during a search: where a tile lands among the hidden ones would be unclear.
+            CanDrag = !Searching,
         };
         SetText(tile, TooltipText(item));
         // tile.Item, not item: the tile gets the newest item at each refresh.
@@ -710,6 +769,32 @@ internal sealed class GridForm : Form
         }
     }
 
+    // True while the search box holds text.
+    private bool Searching => search.Text.Trim() != "";
+
+    // What the grid shows of a read: all of it; or during a search only the icons whose
+    // tooltip text or program file name holds the search text, ignoring case, and no
+    // dividers. The file name without ".exe": else an "x" or an "e" would match every
+    // program (seen in the screenshots).
+    private GridContent Filtered(GridContent content)
+    {
+        if (!Searching)
+        {
+            return content;
+        }
+        var text = search.Text.Trim();
+        return content with { Pinned = Matching(content.Pinned), Overflow = Matching(content.Overflow) };
+
+        List<GridEntry> Matching(List<GridEntry> entries) => entries
+            .Where(entry => entry.Item is { } item
+                && (TooltipText(item).Contains(text, StringComparison.OrdinalIgnoreCase)
+                    || Path.GetFileNameWithoutExtension(item.ExePath ?? "").Contains(text, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+    }
+
+    // The search box in the middle of the first line, as high as its font makes it.
+    private void PlaceSearch() => search.Top = gear.Top + (gear.Height - search.Height) / 2;
+
     // A grey line under the icons saying what couldn't be read, wrapped to the grid's width.
     private int AddProblem(string problem, int top)
     {
@@ -799,14 +884,53 @@ internal sealed class GridForm : Form
         TopWindow.KeepOnTop(this);
     }
 
+    // Escape clears the search box, or closes the grid when it is empty. In the search box,
+    // Enter clicks the first icon that shows, and Down or Tab moves to it.
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
         if (keyData == Keys.Escape)
         {
-            Close();
+            if (search.Text != "")
+            {
+                search.Clear();
+                search.Focus();
+            }
+            else
+            {
+                Close();
+            }
+            return true;
+        }
+        if (search.Focused && keyData is Keys.Enter or Keys.Down or Keys.Tab)
+        {
+            if (AllTiles().FirstOrDefault() is { } first)
+            {
+                if (keyData == Keys.Enter)
+                {
+                    first.PerformClick();
+                }
+                else
+                {
+                    first.Focus();
+                }
+            }
             return true;
         }
         return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    // A letter or digit typed while a tile (or anything but the search box) has the focus
+    // goes into the search box, so the user can type without clicking it first. Not during
+    // a drag: the search would lay the grid out anew and dispose the dragged tile.
+    protected override void OnKeyPress(KeyPressEventArgs e)
+    {
+        base.OnKeyPress(e);
+        if (dragged == null && !search.Focused && char.IsLetterOrDigit(e.KeyChar))
+        {
+            search.Focus();
+            search.AppendText(e.KeyChar.ToString());
+            e.Handled = true;
+        }
     }
 
     protected override void OnHandleCreated(EventArgs e)

@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -33,10 +34,15 @@ internal class DragButton : Button
     // sideways (a divider): its place depends on the mouse, not on the button.
     public Point Pointer { get; private set; }
 
+    // False while it can only be clicked, not dragged (the grid during a search). The
+    // attribute: see IconTile.Item.
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public bool CanDrag { get; set; } = true;
+
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
-        if (e.Button == MouseButtons.Left)
+        if (e.Button == MouseButtons.Left && CanDrag)
         {
             pressed = true;
             Dragging = false;

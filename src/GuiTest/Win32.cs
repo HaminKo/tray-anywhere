@@ -12,6 +12,7 @@ internal static class Win32
     public const int WmNcActivate = 0x0086;
     public const int WmKeyDown = 0x0100;
     public const int WmKeyUp = 0x0101;
+    public const int WmChar = 0x0102;
     public const int WmSysCommand = 0x0112;
     public const int WmMouseMove = 0x0200;
     public const int WmLButtonDown = 0x0201;
@@ -21,6 +22,7 @@ internal static class Win32
     public const int WmHotkey = 0x0312;
     // With WM_LBUTTONDOWN and WM_MOUSEMOVE: the left mouse button is down.
     public const int MkLButton = 0x1;
+    public const int VkReturn = 0x0D;
     public const int VkEscape = 0x1B;
     public const int VkLeft = 0x25;
     public const int VkRight = 0x27;

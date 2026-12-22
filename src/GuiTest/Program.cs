@@ -1124,6 +1124,7 @@ internal static class Program
             CheckMenuMoved(icon, steamPlace, "Steam's menu", monitor, menuPoint);
             CheckQtMenus(grid, tile, icon, tileCentre, monitor);
             Check(grid.IsOpen, "the grid stays open after clicks on its icons", "it closed");
+            SearchInGrid(grid, icon);
             (grid, dragged) = DragTestIcon(app, grid, button, monitor, icon);
         }
         watch.Restart();
@@ -1131,6 +1132,48 @@ internal static class Program
         Console.WriteLine($"      (after {watch.Elapsed.TotalSeconds:0.0} s)");
         return (grid, dragged);
     }
+
+    // Typing in the grid filters its icons (To do 31): a letter sent to the grid goes into
+    // its search box, which then has the focus, so the rest is typed there; only the tile
+    // whose name holds the text stays, the test's, and the grid keeps its size; Enter in
+    // the box clicks the test's icon; Escape clears the box and brings every tile back,
+    // the grid still open; a text no icon holds leaves no tiles. Escape with an empty box
+    // closes the grid (CloseGrid).
+    private static void SearchInGrid(AppWindow grid, TestIcon icon)
+    {
+        // Closed first: while the test's window like Steam's menu was open, UI Automation
+        // timed out reading the grid's tiles (docs/research/gui-testing.md).
+        icon.CloseMenus();
+        // The test's own icon is to be the only match: Enter then clicks it, never a real
+        // program's icon.
+        const string text = "anywhere GUI test";
+        var count = TestedApp.Tiles(grid).Count;
+        var size = grid.Bounds.Size;
+        var box = new AppWindow(WaitFor("the grid has a search box", () => grid.ControlWithId("Search")));
+        grid.Type(text[..1]);
+        WaitUntil("a letter typed in the grid goes into its search box", () => BoxText(box) == text[..1], found: () => $"\"{BoxText(box)}\"");
+        box.Type(text[1..]);
+        WaitUntil($"typing \"{text}\" leaves only the tile that holds it, the test's", () =>
+        {
+            var tiles = TestedApp.Tiles(grid);
+            return tiles.Count == 1 && tiles[0].Name.Contains(TestIcon.Name);
+        }, found: () => $"\"{BoxText(box)}\": " + string.Join(", ", TestedApp.Tiles(grid).Select(t => t.Name)));
+        Check(grid.Bounds.Size == size, "the grid keeps its size during a search", $"{size} became {grid.Bounds.Size}");
+        var clicks = icon.Clicks.Count;
+        box.PressKey(Win32.VkReturn);
+        WaitUntil("Enter in the search box clicks the first match, the test's icon", () => icon.Clicks.Count == clicks + 1 && icon.Clicks[^1] == MouseButtons.Left);
+        grid.PressEscape();
+        WaitUntil("Escape clears the search box and brings every tile back", () => BoxText(box) == "" && TestedApp.Tiles(grid).Count == count,
+            found: () => $"\"{BoxText(box)}\", {TestedApp.Tiles(grid).Count} of {count} tiles");
+        Check(grid.IsOpen, "the grid stays open", "it closed");
+        box.Type("qzxq");
+        WaitUntil("a text no icon holds leaves no tiles", () => TestedApp.Tiles(grid).Count == 0);
+        grid.PressEscape();
+        WaitUntil("Escape clears it again", () => BoxText(box) == "" && TestedApp.Tiles(grid).Count == count,
+            found: () => $"\"{BoxText(box)}\", {TestedApp.Tiles(grid).Count} of {count} tiles");
+    }
+
+    private static string BoxText(AppWindow box) => ((ValuePattern)box.Element.GetCurrentPattern(ValuePattern.Pattern)).Current.Value;
 
     // A drag of the test's icon onto the tile at the other end of its section puts it
     // there, at that tile's place, without clicking the icon: onto the last tile if it is

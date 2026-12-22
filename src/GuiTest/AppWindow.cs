@@ -106,6 +106,15 @@ internal sealed class AppWindow
         PostMessage(Handle, WmKeyUp, new IntPtr(virtualKey), IntPtr.Zero);
     }
 
+    // Text typed into the window: the character message Windows makes from each key.
+    public void Type(string text)
+    {
+        foreach (var c in text)
+        {
+            PostMessage(Handle, WmChar, new IntPtr(c), IntPtr.Zero);
+        }
+    }
+
     // What a click on the window's X sends.
     public void PressClose() => PostMessage(Handle, WmSysCommand, new IntPtr(ScClose), IntPtr.Zero);
 
