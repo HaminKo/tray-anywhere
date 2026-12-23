@@ -1,6 +1,6 @@
 # Docs review before the first public release (2026-11-22)
 
-A fresh subagent that hadn't seen the project checked README.md, docs/releasing.md and LICENSE against the code, read-only (the "Before a public release" list in docs/todo.md). It reported 18 findings. Claude checked each against the code before the owner decided; "checked" below means Claude read the code path, "not checked" means only the reviewer's word. The owner decided each batch ("go with your suggestions").
+A fresh subagent that hadn't seen the project checked README.md, docs/releasing.md and LICENSE against the code, read-only (from the "Before a public release" list, finished 2026-11-23). It reported 18 findings. Claude checked each against the code before the owner decided; "checked" below means Claude read the code path, "not checked" means only the reviewer's word. The owner decided each batch ("go with your suggestions").
 
 ## Fixed in the README
 - Line 3 said "the same icons": the grid shows only apps' icons, Windows' own (network, volume, clock) are filtered out (TrayReader.cs). Checked.

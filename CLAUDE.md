@@ -9,7 +9,7 @@ The owner's hard rules:
 - The tray-reading code stays isolated in its own files, so a Windows update that changes the taskbar's UI Automation tree is easy to fix.
 - Target: Windows 11 24H2/25H2 and later, several monitors with different scaling.
 
-Don't build what's under "Later" in docs/todo.md until asked.
+Don't build issues labelled `someday` until asked.
 
 ## User and environment
 - Windows 11 (this PC: 26H2, build 26300). The laptop screen is primary; two external monitors.
@@ -18,7 +18,8 @@ Don't build what's under "Later" in docs/todo.md until asked.
 - Real paths: docs/local.md (gitignored).
 
 ## Working style
-- One to-do per chat, built with the /build-issue skill (`/build-issue N`, or `/build-issue N, step B` for one step of a bigger to-do); new to-dos are written with /add-issue.
+- Tracker: GitHub issues in this repo, board "tray-anywhere" (user project 5), no release milestone; rules in docs/tracker.md. #N = To do N.
+- One issue per chat, built with the /build-issue skill (`/build-issue N`, or `/build-issue N, step B` for one step of a bigger issue); new issues are written with /add-issue.
 - Commit after each working step; end a step with the finish-step skill.
 
 ## Build specifics
@@ -33,7 +34,7 @@ Don't build what's under "Later" in docs/todo.md until asked.
 - Release steps: docs/releasing.md, "Making a release".
 
 ## Status
-Now and next: the "Where we are" block at the top of docs/todo.md.
+Now and next: the In progress and Todo cards on the board (docs/tracker.md).
 
 ## Decisions
 Reasons, who decided and what was rejected: docs/decisions.md.
@@ -68,7 +69,7 @@ Reasons, who decided and what was rejected: docs/decisions.md.
 - docs/guide.md: for users: details the README leaves out, linked from it.
 - docs/releasing.md: how to make a release zip and upload it.
 - docs/local.md: this PC's paths and copy-ready commands (gitignored).
-- docs/todo.md: the to-do list. docs/todo/: one file per to-do. docs/archive/: finished to-dos' files (read only when a to-do names one).
+- docs/tracker.md: rules for the issues. docs/archive/: to-do files from before 2026-12-23 (read only when an issue or doc names one).
 - docs/decisions.md: decisions with reasons.
 - docs/research/: one file per topic; the taskbar's UI Automation tree is in uia-tray.md, WinForms and per-monitor scaling in winforms-dpi.md, Task Manager's Startup apps marker in startup-apps.md, release packaging in release.md, Windows' notification window in notifications.md, full-screen windows and the z-order in full-screen.md, the hotkey's key names and key capture in hotkey.md, Windows' volume (Core Audio), the volume row and picking the output device in volume.md, the right-click menu's look in app-menu.md, the docs review before the first release in docs-review.md.
 

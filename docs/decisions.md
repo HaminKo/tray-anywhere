@@ -2,6 +2,14 @@
 
 Each entry: `## YYYY-MM-DD: decision`, then the reason, who decided, and what was rejected and why. Newest first.
 
+## 2026-12-23: To-dos are GitHub issues on a Projects board
+- What: docs/todo.md and docs/todo/ are gone. Every to-do is an issue with the same number (#N = To do N) on a private board; rules in docs/tracker.md. Decisions and research stay in git. An issue closes only when the owner pushes a commit that says "Fixes #N", written after the owner's test.
+- Reason: one way to track work in all the owner's projects, which the owner's assistant can also read and update; the list file no longer changes with nearly every commit (measured in another of the owner's projects, which moved first).
+- The Tracker line in CLAUDE.md says "this repo" instead of the repo's full name: the owner is the GitHub login, which stays out of tracked files. tracker.py reads it from the git remote.
+- The issues are public, as the to-do files were; only the board is private.
+- Decided by: the owner approved moving all projects, public ones too. Claude chose the details while the owner slept: #34, the only open one, in Backlog; #12 closed as not planned (it ended as not possible, 2026-11-18), the other 32 as completed; no area labels; no "Public release" milestone (that list was finished on 2026-11-23, its results are in this file and in docs/).
+- Rejected: keeping the list in files; renumbering; the login in the Tracker line.
+
 ## 2026-12-21: A search box filters the grid's icons; typing anywhere in the grid goes into it
 - What: a search box on a line of its own at the top of the grid, the gear at its right, "Pinned" under it. A letter or digit typed while the grid has the focus goes into the box. An icon matches when its tooltip text or its program's file name without ".exe" holds the text, ignoring case (with ".exe", an "x" or "e" matched every program: seen in the first screenshot). Icons that don't match are hidden (not dimmed), dividers too; a section with no match is left out; none at all: "No icons match." The grid keeps its width and height during a search, the volume row at the bottom. Enter in the box clicks the first match, Down or Tab moves to it; Escape clears the box, Escape with an empty box closes the grid. A refresh keeps the search. No dragging during a search; "Add divider" ends the search first. The box isn't in the Tab order, so the grid still opens with the focus on its first icon. To do 31.
 - Reason: the owner asked for "a search for items" (2026-12-20); with about 16 icons scanning is often as quick, but the owner still wanted it, kept small. Hidden, so the matches move to the top left; a kept size, so the grid doesn't jump under the mouse.

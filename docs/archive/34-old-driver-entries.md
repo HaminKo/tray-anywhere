@@ -1,3 +1,5 @@
+Moved to issue #34 on 2026-12-23; this copy is no longer updated.
+
 # To do 34: An old NVIDIA driver entry still counts as running (small)
 Model: Opus 5.5 (first find out whether the case exists on this PC; then a small change)
 
