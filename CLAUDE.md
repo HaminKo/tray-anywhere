@@ -18,7 +18,7 @@ Don't build what's under "Later" in docs/todo.md until asked.
 - Real paths: docs/local.md (gitignored).
 
 ## Working style
-- One to-do per chat, built with the /build-todo skill (`/build-todo N`, or `/build-todo N, step B` for one step of a bigger to-do); new to-dos are written with /add-todo.
+- One to-do per chat, built with the /build-issue skill (`/build-issue N`, or `/build-issue N, step B` for one step of a bigger to-do); new to-dos are written with /add-issue.
 - Commit after each working step; end a step with the finish-step skill.
 
 ## Build specifics
